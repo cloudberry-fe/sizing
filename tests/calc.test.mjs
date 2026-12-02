@@ -161,17 +161,18 @@ test('enterprise: 1TB per segment, 8c/32G at standard concurrency', () => {
   assert.equal(seg.count, 1000);
   assert.equal(seg.cpu, 8);
   assert.equal(seg.memGB, 32);
-  assert.equal(role(r, 'proxy').count, 1);
+  assert.equal(role(r, 'entcoord').count, 2);
 });
 
-test('enterprise concurrency factor scales segment spec, cache, proxy instances', () => {
+test('enterprise concurrency factor scales segment spec, cache, coordinator instances', () => {
   const r = calcEnterprise({ dataTB: 100, concurrencyFactor: 2 });
   const seg = role(r, 'segment');
   assert.equal(seg.count, 100);      // segment count driven by data, not concurrency
   assert.equal(seg.cpu, 16);
   assert.equal(seg.memGB, 64);
   assert.equal(seg.storageTB, 1);    // cache 0.5 x factor 2
-  assert.equal(role(r, 'proxy').count, 2);
+  assert.equal(role(r, 'entcoord').count, 4);
+  assert.equal(role(calcEnterprise({ dataTB: 100, concurrencyFactor: 1.5 }), 'entcoord').count, 3);
 });
 
 test('enterprise: 500G cache at standard, OSS capacity shown', () => {
@@ -184,9 +185,14 @@ test('enterprise: 500G cache at standard, OSS capacity shown', () => {
 test('enterprise floors at 2 segments and carries fixed platform roles', () => {
   const r = calcEnterprise({ dataTB: 1 });
   assert.equal(role(r, 'segment').count, 2);
-  assert.equal(role(r, 'unionstore').count, 4);
-  assert.equal(role(r, 'platform').count, 11);
-  assert.equal(role(r, 'proxy').count, 1);
+  // v4.8 spec §2.6: metadata on FoundationDB
+  assert.equal(role(r, 'fdbstorage').count, 12);
+  assert.equal(role(r, 'fdblog').count, 7);
+  assert.equal(role(r, 'fdbstateless').count, 9);
+  assert.equal(role(r, 'catalog').count, 2);
+  assert.equal(role(r, 'catalog').memGB, 32);
+  assert.equal(role(r, 'safekeeper').count, 3);
+  assert.equal(role(r, 'entcoord').count, 2);
   assert.equal(r.binding, null);
 });
 

@@ -111,16 +111,28 @@ export const CLOUD_SCHEMES = [
 
 // Enterprise segments follow the same concurrency principle as MPP paths:
 // one segment per TB, 8 vCPU + 32G per segment at <=80 concurrent, scaled
-// by the shared concurrency factor. Proxy fixed at 16c/64G (covers <=80);
-// higher tiers add a second proxy instance behind the LB.
+// by the shared concurrency factor. (v4.8 spec quotes 8C/16G per ~500GB;
+// the tool keeps the unified 8c32G/TB rule.)
+// Coordinators (v4.8: 8C/32G, 1 writer + read-only, max 10 per account):
+// 2 at <=80, ceil(2 x factor) at higher tiers for metadata concurrency.
 export const ENTERPRISE_SEGMENT = { vcpuPerTB: 8, memGBPerTB: 32, tbPerSegment: 1, cacheRatio: 0.5 };
-export const ENTERPRISE_PROXY = { vcpu: 16, memGB: 64, storageTB: 0.5 };
+export const ENTERPRISE_COORD = { vcpu: 8, memGB: 32, storageTB: 0.5, baseCount: 2, maxCount: 10 };
 
+// Fixed components per HashData Enterprise v4.8 spec §2.6 (production minimum).
+// Metadata moved from UnionStore to FoundationDB; UnionStore stays as TP Server.
+// PVC ranges take the upper bound.
 export const ENTERPRISE_FIXED = [
-  { key: 'unionstore',    count: 4,  cpu: 16,  memGB: 32, storageTB: 0.5, cpuUnitKey: 'unit.vcpu', noteKey: 'note.unionstore' },
-  { key: 'metaproxy',     count: 1,  cpu: 2,   memGB: 4,  storageTB: 0.1, cpuUnitKey: 'unit.vcpu', noteKey: 'note.metaproxy' },
-  { key: 'storagebroker', count: 1,  cpu: 1,   memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.storagebroker' },
-  { key: 'platform',      count: 11, cpu: 0.5, memGB: 1,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.platform' },
+  { key: 'fdbstorage',    count: 12, cpu: 2,  memGB: 8,  storageTB: 0.3,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstorage' },
+  { key: 'fdblog',        count: 7,  cpu: 2,  memGB: 8,  storageTB: 0.3,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdblog' },
+  { key: 'fdbstateless',  count: 9,  cpu: 1,  memGB: 4,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstateless' },
+  { key: 'fdboperator',   count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdboperator' },
+  { key: 'catalog',       count: 2,  cpu: 8,  memGB: 32, storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.catalog' },
+  { key: 'tpserver',      count: 1,  cpu: 8,  memGB: 16, storageTB: 0.5,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.tpserver' },
+  { key: 'safekeeper',    count: 3,  cpu: 8,  memGB: 16, storageTB: 0.5,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.safekeeper' },
+  { key: 'pageserver',    count: 1,  cpu: 8,  memGB: 16, storageTB: 1,    cpuUnitKey: 'unit.vcpu', noteKey: 'note.pageserver' },
+  { key: 'storagebroker', count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.storagebroker' },
+  { key: 'dbaas',         count: 1,  cpu: 2,  memGB: 8,  storageTB: 0.3,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.dbaas' },
+  { key: 'cloudbeaver',   count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.cloudbeaver' },
+  { key: 'monitoring',    count: 4,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.monitoring' },
   { key: 'oss',           count: 1,  cpu: null, memGB: null, storageTB: null, noteKey: 'note.oss' },
-  { key: 'lb',            count: 1,  cpu: null, memGB: null, storageTB: null, noteKey: 'note.lb' },
 ];

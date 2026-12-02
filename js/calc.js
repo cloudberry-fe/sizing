@@ -1,4 +1,4 @@
-import { COMPUTE_RULE, PHYSICAL_PRESETS, VM_PROFILES, VM_COORD, CLOUD_SCHEMES, ENTERPRISE_SEGMENT, ENTERPRISE_PROXY, ENTERPRISE_FIXED } from './config.js';
+import { COMPUTE_RULE, PHYSICAL_PRESETS, VM_PROFILES, VM_COORD, CLOUD_SCHEMES, ENTERPRISE_SEGMENT, ENTERPRISE_COORD, ENTERPRISE_FIXED } from './config.js';
 
 export function toTB(value, unit) {
   if (unit === 'GB') return value / 1024;
@@ -155,7 +155,7 @@ export function calcCloud({ dataTB, compressionRatio, schemeId, concurrencyFacto
 
 export function calcEnterprise({ dataTB, concurrencyFactor = 1 }) {
   const segments = Math.max(2, Math.ceil(dataTB / ENTERPRISE_SEGMENT.tbPerSegment));
-  const proxyCount = concurrencyFactor > 1 ? 2 : 1;
+  const coordCount = Math.min(ENTERPRISE_COORD.maxCount, Math.ceil(ENTERPRISE_COORD.baseCount * concurrencyFactor));
   // Local disk = cache + spill; spill grows with concurrent queries, so the
   // cache scales with the concurrency factor (vendor spec range 500G-1T).
   const cacheTB = ENTERPRISE_SEGMENT.tbPerSegment * ENTERPRISE_SEGMENT.cacheRatio * concurrencyFactor;
@@ -165,8 +165,8 @@ export function calcEnterprise({ dataTB, concurrencyFactor = 1 }) {
     product: 'enterprise',
     roles: [
       ...fixed,
-      { key: 'proxy', count: proxyCount, cpu: ENTERPRISE_PROXY.vcpu, memGB: ENTERPRISE_PROXY.memGB,
-        storageTB: ENTERPRISE_PROXY.storageTB, cpuUnitKey: 'unit.vcpu', noteKey: 'note.proxy' },
+      { key: 'entcoord', count: coordCount, cpu: ENTERPRISE_COORD.vcpu, memGB: ENTERPRISE_COORD.memGB,
+        storageTB: ENTERPRISE_COORD.storageTB, cpuUnitKey: 'unit.vcpu', noteKey: 'note.entcoord' },
       { key: 'segment', count: segments,
         cpu: ENTERPRISE_SEGMENT.vcpuPerTB * concurrencyFactor,
         memGB: ENTERPRISE_SEGMENT.memGBPerTB * concurrencyFactor,
