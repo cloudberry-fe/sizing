@@ -122,8 +122,8 @@ export const ENTERPRISE_COORD = { vcpu: 8, memGB: 32, storageTB: 0.5, baseCount:
 // Metadata moved from UnionStore to FoundationDB; UnionStore stays as TP Server.
 // PVC ranges take the upper bound.
 export const ENTERPRISE_FIXED = [
-  { key: 'fdbstorage',    count: 12, cpu: 2,  memGB: 8,  storageTB: 0.3,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstorage' },
-  { key: 'fdblog',        count: 7,  cpu: 2,  memGB: 8,  storageTB: 0.3,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdblog' },
+  { key: 'fdbstorage',    count: 12, cpu: 2,  memGB: 8,  storageTB: 300 / 1024,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstorage' },
+  { key: 'fdblog',        count: 7,  cpu: 2,  memGB: 8,  storageTB: 300 / 1024,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdblog' },
   { key: 'fdbstateless',  count: 9,  cpu: 1,  memGB: 4,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstateless' },
   { key: 'fdboperator',   count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdboperator' },
   { key: 'catalog',       count: 2,  cpu: 8,  memGB: 32, storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.catalog' },
@@ -131,7 +131,7 @@ export const ENTERPRISE_FIXED = [
   { key: 'safekeeper',    count: 3,  cpu: 8,  memGB: 16, storageTB: 0.5,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.safekeeper' },
   { key: 'pageserver',    count: 1,  cpu: 8,  memGB: 16, storageTB: 1,    cpuUnitKey: 'unit.vcpu', noteKey: 'note.pageserver' },
   { key: 'storagebroker', count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.storagebroker' },
-  { key: 'dbaas',         count: 1,  cpu: 2,  memGB: 8,  storageTB: 0.3,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.dbaas' },
+  { key: 'dbaas',         count: 1,  cpu: 2,  memGB: 8,  storageTB: 300 / 1024,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.dbaas' },
   { key: 'cloudbeaver',   count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.cloudbeaver' },
   { key: 'monitoring',    count: 4,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.monitoring' },
   { key: 'oss',           count: 1,  cpu: null, memGB: null, storageTB: null, noteKey: 'note.oss' },
