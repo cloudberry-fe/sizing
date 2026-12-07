@@ -79,7 +79,7 @@ export const STRINGS = {
   'col.count.pods':   { zh: 'Pod 数', en: 'Pods' },
   'col.spec.pods':    { zh: '每 Pod 规格', en: 'Per-pod spec' },
   'servers.title':    { zh: '物理服务器配置', en: 'Physical servers' },
-  'servers.hint':     { zh: '厂商文档仅给出 Pod 级规格，以下由上表 Pod 按节点池装箱推算（每台 CPU/内存/本地盘按 90% 可分配，余量留给 kubelet/系统/node-exporter），另含 3 台独立控制面；资源汇总按物理服务器统计', en: 'Vendor docs stop at pod level; the servers below bin-pack the pods above into node pools (90% of each node's CPU/memory/local disk allocatable, the rest left for kubelet/system/node-exporter), plus 3 dedicated control-plane nodes. The resource summary counts physical servers' },
+  'servers.hint':     { zh: '厂商文档仅给出 Pod 级规格，以下由上表 Pod 按节点池装箱推算（每台 CPU/内存/本地盘按 90% 可分配，余量留给 kubelet/系统/node-exporter），另含 3 台独立控制面；资源汇总按物理服务器统计', en: 'Vendor docs stop at pod level; the servers below bin-pack the pods above into node pools (90% of CPU/memory/local disk allocatable per node, the rest left for kubelet/system/node-exporter), plus 3 dedicated control-plane nodes. The resource summary counts physical servers' },
   'col.spec':         { zh: '每节点规格', en: 'Per-node spec' },
   'col.note':         { zh: '备注', en: 'Notes' },
   'role.coordinator': { zh: 'Coordinator（主+备）', en: 'Coordinator (primary + standby)' },
