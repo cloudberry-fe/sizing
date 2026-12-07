@@ -14,7 +14,7 @@ Static sizing calculator for the Cloudberry-based product family (classic MPP + 
 separation). Brand-neutral UI ("Cloudberry Family") — source citations may still name vendor docs.
 Zero-build vanilla JS (ES modules):
 
-- `js/config.js` — ALL sizing rule data: `PHYSICAL_PRESETS` (基础款/高吞吐款/NVMe现代款,
+- `js/config.js` — ALL sizing rule data: `PHYSICAL_PRESETS` (基础款/大容量款 SATA SSD, NVMe现代款/高性能款,
   full BOM per node), `VM_PROFILES` (Lite/Medium/Large), `CLOUD_SCHEMES` (per provider:
   managed-disk per cloud best practice + local-NVMe per production practice), the
   8vCPU+32G-per-TB compute rule. Tuning numbers = edit this file only.
@@ -34,5 +34,5 @@ Zero-build vanilla JS (ES modules):
   MPP 7.7 Cloud Technical Recommendations, HashData Enterprise v4.8 / SynxDB Cloud v0.9 spec §2.6 +
   Cloud docs "System Deployment Architecture" for compute-storage separation — FDB metadata).
 
-Tests regression-pin known values from the source documents (customer-deck 160TB → 10/12 nodes,
+Tests regression-pin known values from the source documents (sas_std 160TB → 8 nodes after the SATA SSD refresh,
 Azure 50TB → 88 nodes, etc.) — keep them passing when touching formulas.

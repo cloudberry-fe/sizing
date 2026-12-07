@@ -14,30 +14,31 @@ export const CONCURRENCY_LEVELS = [
 // Physical presets. cores = OS-visible logical cores (x86 with HT; on ARM,
 // physical cores are the logical count). arrayTB = usable RAID array
 // capacity per data node.
-// sas_std / ssd_perf: fin-industry 2023 deck (24 disks, 2×RAID5 of 12 → 22 disks usable).
+// sas_std / ssd_perf: method from the fin-industry 2023 deck (24 disks, 2×RAID5 of 12 → 22
+// usable), disks refreshed to mainstream SATA SSD sizes (10K SAS / 960G SSD no longer mainstream).
 // nvme_modern: 2025 mainstream practice (12 × 3.84T NVMe, RAID5 → 11 usable).
 // nvme_perf: high-performance, compute-dense (tool default): 2×48C, 1.5T DDR5
 // (64G per segment at 24 segs/node), 24 × 3.84T NVMe in 2×RAID5 of 12, 100GbE.
 export const PHYSICAL_PRESETS = [
   {
-    id: 'sas_std', cores: 128, memGB: 512, arrayTB: 26.4, coordStorageTB: 1.8,
-    network: '2 × 10GbE',
+    id: 'sas_std', cores: 128, memGB: 512, arrayTB: 42.24, coordStorageTB: 1.9,
+    network: '2 × 25GbE',
     bom: {
       cpu: '2 × 32C x86 (HT, 128 threads)', mem: '512 GB',
-      sysDisk: '2 × 600GB 10K SAS, RAID1',
-      dataDisk: '24 × 1.2TB 10K SAS', raidKey: 'raid.2x12r5',
-      coordDataDisk: '4 × 600GB 10K SAS, RAID5',
+      sysDisk: '2 × 960GB SSD, RAID1',
+      dataDisk: '24 × 1.92TB SATA SSD', raidKey: 'raid.2x12r5',
+      coordDataDisk: '2 × 1.92TB SSD, RAID1',
     },
     sourceKey: 'source.fin2023',
   },
   {
-    id: 'ssd_perf', cores: 128, memGB: 1024, arrayTB: 21.12, coordStorageTB: 2.8,
-    network: '2 × 10GbE / 25GbE',
+    id: 'ssd_perf', cores: 128, memGB: 1024, arrayTB: 84.48, coordStorageTB: 1.9,
+    network: '2 × 25GbE',
     bom: {
       cpu: '2 × 32C x86 (HT, 128 threads)', mem: '1024 GB',
       sysDisk: '2 × 960GB SSD, RAID1',
-      dataDisk: '24 × 960GB SATA SSD', raidKey: 'raid.2x12r5',
-      coordDataDisk: '4 × 960GB SSD, RAID5',
+      dataDisk: '24 × 3.84TB SATA SSD', raidKey: 'raid.2x12r5',
+      coordDataDisk: '2 × 1.92TB SSD, RAID1',
     },
     sourceKey: 'source.fin2023',
   },
@@ -172,16 +173,16 @@ export const ENTERPRISE_FIXED = [
 export const CLOUD_PHYSICAL = {
   allocatable: 0.9,
   compute: { cores: 128, memGB: 512, localTB: 2 * 3.84, minNodes: 2,
-    bom: { cpu: '2 × 32C x86 (HT, 128 threads)', mem: '512 GB', sysDisk: '2 × 480GB SSD, RAID1',
+    bom: { cpu: '2 × 32C x86 (HT, 128 threads)', mem: '512 GB', sysDisk: '2 × 960GB SSD, RAID1',
            dataDisk: '2 × 3.84TB NVMe (LocalPV)', nic: '2 × 25GbE' } },
-  platform: { cores: 64, memGB: 256, localTB: 4 * 1.92, minNodes: 3,
-    bom: { cpu: '2 × 16C x86 (HT, 64 threads)', mem: '256 GB', sysDisk: '2 × 480GB SSD, RAID1',
-           dataDisk: '4 × 1.92TB SSD (LocalPV)', nic: '2 × 25GbE' } },
+  platform: { cores: 96, memGB: 512, localTB: 4 * 1.92, minNodes: 3,
+    bom: { cpu: '2 × 24C x86 (HT, 96 threads)', mem: '512 GB', sysDisk: '2 × 960GB SSD, RAID1',
+           dataDisk: '4 × 1.92TB NVMe (LocalPV)', nic: '2 × 25GbE' } },
   // High-performance option swaps in these compute-node fields; OSS gets 100GbE.
   computeHighPerf: { memGB: 768, localTB: 2 * 7.68,
     bom: { mem: '768 GB', dataDisk: '2 × 7.68TB NVMe (LocalPV)', nic: '2 × 100GbE' } },
   highPerfNic: '2 × 100GbE',
-  oss: { disks: 12, diskTB: 16, ecData: 4, ecParity: 2, fill: 0.75, minNodes: 6, cores: 32, memGB: 128,
-    bom: { cpu: '2 × 8C x86 (HT, 32 threads)', mem: '128 GB', sysDisk: '2 × 480GB SSD, RAID1',
-           dataDisk: '12 × 16TB 7.2K HDD (+ 2 × 1.92TB NVMe metadata)', nic: '2 × 25GbE' } },
+  oss: { disks: 12, diskTB: 20, ecData: 4, ecParity: 2, fill: 0.75, minNodes: 6, cores: 64, memGB: 256,
+    bom: { cpu: '2 × 16C x86 (HT, 64 threads)', mem: '256 GB', sysDisk: '2 × 960GB SSD, RAID1',
+           dataDisk: '12 × 20TB 7.2K HDD (+ 2 × 1.92TB NVMe metadata)', nic: '2 × 25GbE' } },
 };

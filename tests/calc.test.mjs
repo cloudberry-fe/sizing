@@ -22,24 +22,26 @@ test('evenUp: integers round odd up to even', () => {
   assert.equal(evenUp(18), 18);
 });
 
-// --- Physical (fin-industry 2023 deck method) ---
+// --- Physical (fin-industry 2023 deck method, disks refreshed to mainstream SATA SSD) ---
 
 test('nodeUsableTB: x0.9 FS, x0.8 free, /(copies+1/3) — unified for all paths', () => {
   assert.ok(Math.abs(nodeUsableTB(26.4) - 8.1463) < 0.001);       // mirrored (default)
   assert.ok(Math.abs(nodeUsableTB(6, false) - 3.24) < 0.001);     // mirrorless: /(1+1/3)
 });
 
-test('Customer-deck regression: 160TB cr=2 sas_std -> 10 data nodes (deck says 10)', () => {
+test('physical sas_std 160TB cr=2 (24 x 1.92T SATA SSD): storage-bound 8 data nodes', () => {
   const r = calcPhysical({ dataTB: 160, compressionRatio: 2, presetId: 'sas_std' });
-  assert.equal(role(r, 'segment').count, 10);
+  assert.equal(r.binding.storageNodes, 7); // ceil(80 / (42.24*0.72/2.333 = 13.03))
+  assert.equal(role(r, 'segment').count, 8);
   assert.equal(role(r, 'coordinator').count, 2);
 });
 
-test('160TB cr=2 ssd_perf -> 14 nodes (deck said 12; unified formula adds workspace term)', () => {
+test('physical ssd_perf 160TB cr=2 (24 x 3.84T SATA SSD): compute-bound 6 nodes', () => {
   const r = calcPhysical({ dataTB: 160, compressionRatio: 2, presetId: 'ssd_perf' });
-  assert.equal(role(r, 'segment').count, 14);
-  assert.equal(r.binding.storageNodes, 13); // ceil(80 / (21.12*0.72/2.333))
-  assert.equal(r.binding.type, 'storage');
+  assert.equal(r.binding.storageNodes, 4); // ceil(80 / (84.48*0.72/2.333 = 26.07))
+  assert.equal(r.binding.computeNodes, 5); // ceil(80 / 16)
+  assert.equal(r.binding.type, 'compute');
+  assert.equal(role(r, 'segment').count, 6); // even-up for mirrors
 });
 
 test('physical nvme_modern 160TB cr=2: storage-bound 8 nodes (128 logical cores)', () => {
@@ -66,16 +68,16 @@ test('physical tiny data floors at 2 segment nodes', () => {
 
 test('physical capacityTB inverts the formula', () => {
   const r = calcPhysical({ dataTB: 160, compressionRatio: 2, presetId: 'sas_std' });
-  // 10 nodes × nodeUsableTB(26.4) × 2 = 162.93
-  assert.ok(Math.abs(r.capacityTB - 162.93) < 0.01);
+  // 8 nodes × nodeUsableTB(42.24) × 2 = 208.54
+  assert.ok(Math.abs(r.capacityTB - 208.54) < 0.01);
 });
 
-test('physical tie: equal storage/compute nodes -> balanced (40TB cr=1 sas_std f=2)', () => {
-  const r = calcPhysical({ dataTB: 40, compressionRatio: 1, presetId: 'sas_std', concurrencyFactor: 2 });
-  assert.equal(r.binding.storageNodes, 5); // ceil(40 / 8.146)
-  assert.equal(r.binding.computeNodes, 5); // ceil(40 / min(128/16, 512/64)=8)
+test('physical tie: equal storage/compute nodes -> balanced (50TB cr=1 sas_std)', () => {
+  const r = calcPhysical({ dataTB: 50, compressionRatio: 1, presetId: 'sas_std' });
+  assert.equal(r.binding.storageNodes, 4); // ceil(50 / 13.03)
+  assert.equal(r.binding.computeNodes, 4); // ceil(50 / min(128/8, 512/32)=16)
   assert.equal(r.binding.type, 'balanced');
-  assert.equal(role(r, 'segment').count, 6);
+  assert.equal(role(r, 'segment').count, 4);
 });
 
 test('physical roles carry BOM lines incl. RAID', () => {
@@ -228,7 +230,7 @@ test('enterprise physical servers: 100TB std packs into 8 compute + 3 platform +
 test('enterprise physical servers scale with data, concurrency, UnionStore; OSS pool optional', () => {
   const big = calcEnterprise({ dataTB: 1000 });
   assert.equal(server(big, 'k8scompute').count, 72);
-  assert.equal(server(big, 'ossnode').count, 11);   // 1000 x 1.5 / 0.75 = 2000T raw / 192T
+  assert.equal(server(big, 'ossnode').count, 9);    // 1000 x 1.5 / 0.75 = 2000T raw / 240T (12 x 20T)
   assert.equal(server(calcEnterprise({ dataTB: 100, concurrencyFactor: 1.5 }), 'k8scompute').count, 12); // 9 segs/node
   assert.equal(server(calcEnterprise({ dataTB: 100, unionStore: true }), 'k8splatform').count, 3);
   assert.equal(server(calcEnterprise({ dataTB: 100, onPremOSS: false }), 'ossnode'), undefined);
@@ -285,11 +287,11 @@ test('config sanity: presets/profiles/schemes counts, enterprise density = MPP r
 test('concurrency factor scales compute constraint only (default unchanged)', () => {
   const def = calcPhysical({ dataTB: 160, compressionRatio: 2, presetId: 'sas_std' });
   const high = calcPhysical({ dataTB: 160, compressionRatio: 2, presetId: 'sas_std', concurrencyFactor: 2 });
-  assert.equal(def.roles.find(x => x.key === 'segment').count, 10);
+  assert.equal(def.roles.find(x => x.key === 'segment').count, 8);
   assert.equal(def.binding.computeNodes, 5);   // ceil(80 / 16)
   assert.equal(high.binding.computeNodes, 10); // ceil(80 / min(128/16, 512/64)=8)
   assert.equal(high.binding.storageNodes, def.binding.storageNodes); // storage math untouched
-  assert.equal(high.roles.find(x => x.key === 'segment').count, 10); // storage still binds
+  assert.equal(high.roles.find(x => x.key === 'segment').count, 10); // compute now binds
 });
 
 test('concurrency factor on vm path (mid=1.5)', () => {
@@ -302,10 +304,10 @@ test('segment layout: 16P+16M per physical host (128 logical cores, 1:4 mem)', (
   const r = calcPhysical({ dataTB: 160, compressionRatio: 2, presetId: 'sas_std' });
   assert.equal(r.layout.primaries, 16); // min(128/8, 512/32)
   assert.equal(r.layout.mirrors, 16);
-  // 10 nodes × 16 primaries = 160 primaries for 80TB on-disk ≈ 0.5TB each
+  // 8 nodes × 16 primaries = 128 primaries for 80TB on-disk ≈ 0.6TB each
   const seg = r.roles.find(x => x.key === 'segment');
   const perSeg = seg.bom.find(b => b.labelKey === 'bom.perseg');
-  assert.equal(perSeg.value, '≈ 0.5 TB');
+  assert.equal(perSeg.value, '≈ 0.6 TB');
   assert.ok(seg.bom.some(b => b.labelKey === 'bom.layout' && b.value === '16 primary + 16 mirror'));
 });
 

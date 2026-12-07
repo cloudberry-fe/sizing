@@ -86,8 +86,8 @@ storageNodes = max( 2, CEIL( onDiskTB ÷ usableTB ) )</pre>
 <pre>nodes = roundUpToEven( max( storageNodes, computeNodes ) )</pre>
 
 <h2>3. <span class="zh">物理机</span><span class="en">Physical</span> · Cloudberry MPP</h2>
-<p class="zh">存储节点数用统一公式，nominalTB 代入 RAID 后阵列容量 arrayTB。方法源自金融行业生产集群实践（2023），统一公式在其基础上补了工作空间项，因此比该实践略保守（例：160TB/压缩比 2 时高吞吐款为 14 台而非原实践的 12 台）。</p>
-<p class="en">Storage nodes use the unified formula with nominalTB = post-RAID array capacity. The method derives from a financial-industry production practice (2023); the unified formula adds the workspace term on top, so it is slightly more conservative (e.g. 14 instead of 12 high-throughput nodes at 160TB / cr 2).</p>
+<p class="zh">存储节点数用统一公式，nominalTB 代入 RAID 后阵列容量 arrayTB。方法源自金融行业生产集群实践（2023），统一公式在其基础上补了工作空间项，比该实践略保守。原实践的 10K SAS 小盘与 960GB SATA SSD 已非主流，前两档按「24 盘双 RAID5」结构换成当前主流的 1.92TB / 3.84TB SATA SSD，网卡统一 25GbE。</p>
+<p class="en">Storage nodes use the unified formula with nominalTB = post-RAID array capacity. The method derives from a financial-industry production practice (2023); the unified formula adds the workspace term on top, so it is slightly more conservative. That practice's 10K SAS and 960GB SATA SSD drives are no longer mainstream, so the first two presets keep its 24-disk dual-RAID5 layout with today's mainstream 1.92TB / 3.84TB SATA SSDs, and 25GbE NICs.</p>
 <p class="zh">四档硬件预设（arrayTB 取 RAID5 后可用盘数 × 单盘容量）：</p>
 <p class="en">Four hardware presets (arrayTB = usable disks after RAID5 × disk size):</p>
 <div class="table-wrap"><table>
@@ -101,16 +101,16 @@ storageNodes = max( 2, CEIL( onDiskTB ÷ usableTB ) )</pre>
 </tr></thead>
 <tbody>
 <tr>
-<td><span class="zh">基础款 · SAS</span><span class="en">Standard · SAS</span></td>
-<td>2×32C / 512G</td><td>24 × 1.2TB 10K SAS</td>
+<td><span class="zh">基础款 · SATA SSD</span><span class="en">Standard · SATA SSD</span></td>
+<td>2×32C / 512G</td><td>24 × 1.92TB SATA SSD</td>
 <td><span class="zh">每 12 盘一组 RAID5 ×2（22 盘可用）</span><span class="en">2 × RAID5 groups of 12 (22 usable)</span></td>
-<td>26.4 TB</td><td>2×10GbE</td>
+<td>42.2 TB</td><td>2×25GbE</td>
 </tr>
 <tr>
-<td><span class="zh">高吞吐款 · SSD</span><span class="en">High-throughput · SSD</span></td>
-<td>2×32C / 1024G</td><td>24 × 960GB SSD</td>
+<td><span class="zh">大容量款 · SATA SSD</span><span class="en">High-capacity · SATA SSD</span></td>
+<td>2×32C / 1024G</td><td>24 × 3.84TB SATA SSD</td>
 <td><span class="zh">同上</span><span class="en">same</span></td>
-<td>21.1 TB</td><td>2×10GbE/25GbE</td>
+<td>84.5 TB</td><td>2×25GbE</td>
 </tr>
 <tr>
 <td><span class="zh">现代款 · NVMe</span><span class="en">Modern · NVMe</span></td>
@@ -201,18 +201,18 @@ localCache  = 1TB × 50% × f          # std 500G / high 750G / very high 1T</pr
 <pre class="zh">计算池   2×32C HT(128 线程) / 512G / 2×3.84T NVMe / 2×25GbE
          每台 segment 数 = min(⌊128×0.9 ÷ segCPU⌋, ⌊512×0.9 ÷ segMem⌋, ⌊7.68T ÷ 缓存⌋)
          台数 = max(2, ⌈segments ÷ 每台 segment 数⌉)
-平台池   2×16C HT(64 线程) / 256G / 4×1.92T SSD / 2×25GbE
-         台数 = max(3, ⌈ΣCPU ÷ 57.6⌉, ⌈Σ内存 ÷ 230.4G⌉, ⌈ΣPVC ÷ 7.68T⌉)   # 3 = FDB 三副本故障域
-OSS 池   12×16T HDD / 128G / 2×25GbE（私有化时，可关闭）
-         台数 = max(6, ⌈数据量 × 1.5 ÷ 0.75 ÷ 192T⌉)                    # EC 4+2，75% 水位
+平台池   2×24C HT(96 线程) / 512G / 4×1.92T NVMe / 2×25GbE
+         台数 = max(3, ⌈ΣCPU ÷ 86.4⌉, ⌈Σ内存 ÷ 460.8G⌉, ⌈ΣPVC ÷ 7.68T⌉)   # 3 = FDB 三副本故障域
+OSS 池   2×16C / 256G / 12×20T HDD / 2×25GbE（私有化时，可关闭）
+         台数 = max(6, ⌈数据量 × 1.5 ÷ 0.75 ÷ 240T⌉)                    # EC 4+2，75% 水位
 # 例：100TB 标准并发 → 计算 8 + 平台 3 + OSS 6</pre>
 <pre class="en">compute   2×32C HT (128 threads) / 512G / 2×3.84T NVMe / 2×25GbE
           segsPerNode = min(⌊128×0.9 ÷ segCPU⌋, ⌊512×0.9 ÷ segMem⌋, ⌊7.68T ÷ cache⌋)
           nodes = max(2, ⌈segments ÷ segsPerNode⌉)
-platform  2×16C HT (64 threads) / 256G / 4×1.92T SSD / 2×25GbE
-          nodes = max(3, ⌈ΣCPU ÷ 57.6⌉, ⌈ΣMem ÷ 230.4G⌉, ⌈ΣPVC ÷ 7.68T⌉)   # 3 = FDB fault domains
-OSS       12×16T HDD / 128G / 2×25GbE (on-prem only, can be switched off)
-          nodes = max(6, ⌈dataTB × 1.5 ÷ 0.75 ÷ 192T⌉)                     # EC 4+2, 75% fill
+platform  2×24C HT (96 threads) / 512G / 4×1.92T NVMe / 2×25GbE
+          nodes = max(3, ⌈ΣCPU ÷ 86.4⌉, ⌈ΣMem ÷ 460.8G⌉, ⌈ΣPVC ÷ 7.68T⌉)   # 3 = FDB fault domains
+OSS       2×16C / 256G / 12×20T HDD / 2×25GbE (on-prem only, can be switched off)
+          nodes = max(6, ⌈dataTB × 1.5 ÷ 0.75 ÷ 240T⌉)                     # EC 4+2, 75% fill
 # e.g. 100TB at standard concurrency → 8 compute + 3 platform + 6 OSS</pre>
 <p class="zh"><strong>本地盘与 Gopher 缓存</strong>：Gopher 是两级缓存（Plasma L1 内存 + 本地 SSD），厂商建议 <code>gopher_local_capacity_mb</code> ≈ 本地盘 30%，其余为溢写/临时空间；结果页给出每 segment 的 Gopher 缓存建议值。计算节点每台约 14 个 segment，缓存命中读与溢写都压在本地盘，<strong>计算节点本地盘按 NVMe 必需</strong>（2 块 SATA SSD 约 1GB/s，喂不饱 128 线程）。</p>
 <p class="en"><strong>Local disks and the Gopher cache</strong>: Gopher is a two-level cache (Plasma L1 memory + local SSD); the vendor recommends <code>gopher_local_capacity_mb</code> ≈ 30% of local disk, the rest being spill/temp space. The result page shows the per-segment Gopher setting. Each compute node runs ~14 segments whose cache hits and spill all land on local disk, so <strong>compute-node local disks must be NVMe</strong> (two SATA SSDs give ~1GB/s, far short of 128 threads).</p>
