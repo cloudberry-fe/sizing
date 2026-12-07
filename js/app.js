@@ -118,7 +118,9 @@ function compute() {
   const scheme = CLOUD_SCHEMES.find(x => x.id === state.schemeId);
   $('network-line').textContent =
     state.infra === 'cloud' ? `${t('network.label', state.lang)}: ${scheme.network}` :
-    state.infra === 'container' ? '' : t('network.10g', state.lang);
+    state.infra === 'container' ? '' :
+    state.infra === 'physical' ? `${t('network.label', state.lang)}: ${PHYSICAL_PRESETS.find(p => p.id === state.presetId).network}` :
+    t('network.10g', state.lang);
 
   const badge = $('binding-badge');
   if (r.binding) {

@@ -179,16 +179,19 @@ function enterpriseServers(roles, segment, dataTB, onPremOSS, highPerf) {
   const segsPerNode = Math.min(
     Math.floor(c.cores * f / segment.cpu),
     Math.floor(c.memGB * f / segment.memGB),
-    Math.floor(c.localTB / segment.storageTB));
+    Math.floor(c.localTB * f / segment.storageTB));
   const computeNodes = Math.max(c.minNodes, Math.ceil(segment.count / segsPerNode));
 
   const plat = summarize(roles.filter(r => r !== segment));
   const platformNodes = Math.max(p.minNodes,
     Math.ceil(plat.cpu / (p.cores * f)),
     Math.ceil(plat.memGB / (p.memGB * f)),
-    Math.ceil(plat.storageTB / p.localTB));
+    Math.ceil(plat.storageTB / (p.localTB * f)));
 
+  const k = P.controlPlane;
   const servers = [
+    { key: 'k8scontrol', count: k.count, cpu: k.cores, memGB: k.memGB, storageTB: k.localTB,
+      cpuUnitKey: 'unit.cores', noteKey: 'note.k8scontrol', bom: physBom(k.bom) },
     { key: 'k8scompute', count: computeNodes, cpu: c.cores, memGB: c.memGB, storageTB: c.localTB,
       cpuUnitKey: 'unit.cores', noteKey: 'note.k8scompute', bom: physBom(c.bom) },
     { key: 'k8splatform', count: platformNodes, cpu: p.cores, memGB: p.memGB, storageTB: p.localTB,
@@ -207,8 +210,9 @@ function enterpriseServers(roles, segment, dataTB, onPremOSS, highPerf) {
 const sizeText = tb => tb >= 1 ? `${+tb.toFixed(2)}T` : `${Math.round(tb * 1024)}G`;
 
 export function calcEnterprise({ dataTB, concurrencyFactor = 1, unionStore = false, onPremOSS = true, highPerf = false }) {
-  const segments = Math.max(2, Math.ceil(dataTB / ENTERPRISE_SEGMENT.tbPerSegment));
-  const coordCount = Math.min(ENTERPRISE_COORD.maxCount, Math.ceil(ENTERPRISE_COORD.baseCount * concurrencyFactor));
+  // Production floor per the Cloud hardware spec (2026-12): 4+ segment pods.
+  const segments = Math.max(ENTERPRISE_SEGMENT.minSegments, Math.ceil(dataTB / ENTERPRISE_SEGMENT.tbPerSegment));
+  const coordCount = Math.ceil(ENTERPRISE_COORD.baseCount * concurrencyFactor);
   // Local disk = cache + spill; spill grows with concurrent queries, so the
   // cache scales with the concurrency factor (vendor spec range 500G-1T).
   const cacheRatio = highPerf ? ENTERPRISE_HIGHPERF.cacheRatio : ENTERPRISE_SEGMENT.cacheRatio;

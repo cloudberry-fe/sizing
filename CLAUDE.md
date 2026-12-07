@@ -36,4 +36,4 @@ Zero-build vanilla JS (ES modules):
   Feishu export at /home/ryan/docs/sizing/) for compute-storage separation — FDB metadata).
 
 Tests regression-pin known values from the source documents (sas_std 160TB → 8 nodes after the SATA SSD refresh,
-Azure 50TB → 88 nodes, etc.) — keep them passing when touching formulas.
+Azure 50TB → 86 nodes, etc.) — keep them passing when touching formulas.

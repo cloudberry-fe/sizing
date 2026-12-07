@@ -198,9 +198,9 @@ test('enterprise: 500G cache at standard, OSS capacity shown', () => {
   assert.ok(oss.bom.some(b => b.labelKey === 'bom.osscap' && b.value === '≈ 100 TB'));
 });
 
-test('enterprise floors at 2 segments and carries fixed platform roles', () => {
+test('enterprise floors at 4 segments (production minimum) and carries fixed platform roles', () => {
   const r = calcEnterprise({ dataTB: 1 });
-  assert.equal(role(r, 'segment').count, 2);
+  assert.equal(role(r, 'segment').count, 4);
   // v4.8 spec §2.6: metadata on FoundationDB
   assert.equal(role(r, 'fdbstorage').count, 12);
   assert.equal(role(r, 'fdblog').count, 7);
@@ -223,10 +223,11 @@ test('enterprise: UnionStore (TpServer) is opt-in — FDB and UnionStore are alt
   assert.equal(role(r, 'storagebroker').count, 1);
 });
 
-test('enterprise physical servers: 100TB std packs into 8 compute + 3 platform + 6 OSS', () => {
+test('enterprise physical servers: 100TB std packs into 3 control + 8 compute + 4 platform + 6 OSS', () => {
   const r = calcEnterprise({ dataTB: 100 });
   assert.equal(server(r, 'k8scompute').count, 8);   // 14 x 8c32G segments per 128T/512G node @90%
-  assert.equal(server(r, 'k8splatform').count, 3);  // FDB triple replication -> 3 fault domains minimum
+  assert.equal(server(r, 'k8scontrol').count, 3);   // dedicated control plane
+  assert.equal(server(r, 'k8splatform').count, 4);  // FDB triple needs 3 live fault domains -> 4 to survive one loss
   assert.equal(server(r, 'ossnode').count, 6);      // EC 4+2 minimum
 });
 
@@ -235,7 +236,7 @@ test('enterprise physical servers scale with data, concurrency, UnionStore; OSS 
   assert.equal(server(big, 'k8scompute').count, 72);
   assert.equal(server(big, 'ossnode').count, 9);    // 1000 x 1.5 / 0.75 = 2000T raw / 240T (12 x 20T)
   assert.equal(server(calcEnterprise({ dataTB: 100, concurrencyFactor: 1.5 }), 'k8scompute').count, 12); // 9 segs/node
-  assert.equal(server(calcEnterprise({ dataTB: 100, unionStore: true }), 'k8splatform').count, 3);
+  assert.equal(server(calcEnterprise({ dataTB: 100, unionStore: true }), 'k8splatform').count, 4);
   assert.equal(server(calcEnterprise({ dataTB: 100, onPremOSS: false }), 'ossnode'), undefined);
 });
 
@@ -264,7 +265,7 @@ test('enterprise high-performance: 1T NVMe per TB, +8G Plasma L1, bigger compute
   const c = server(r, 'k8scompute');
   assert.equal(c.memGB, 768);
   assert.equal(c.storageTB, 15.36);
-  assert.equal(c.count, 8);                          // still 14 segs/node (CPU-bound)
+  assert.equal(c.count, 8);                          // 13 segs/node (15.36T x 90% / 1T, disk-bound)
   assert.ok(c.bom.some(b => b.labelKey === 'bom.nic' && b.value === '2 × 100GbE'));
   assert.ok(server(r, 'ossnode').bom.some(b => b.labelKey === 'bom.nic' && b.value === '2 × 100GbE'));
   const hi = calcEnterprise({ dataTB: 100, highPerf: true, concurrencyFactor: 1.5 });
@@ -309,7 +310,7 @@ test('concurrency factor scales compute constraint only (default unchanged)', ()
 
 test('concurrency factor on vm path (mid=1.5)', () => {
   const r = calcVM({ dataTB: 10, compressionRatio: 1, profileId: 'lite', concurrencyFactor: 1.5 });
-  assert.equal(r.binding.computeNodes, 15); // ceil(10 / min(8/12, 64/48))
+  assert.equal(r.binding.computeNodes, 15); // ceil(10 / min(8/12, 32/48))
   assert.equal(r.binding.storageNodes, 17); // unchanged, still storage-bound
 });
 
