@@ -141,6 +141,7 @@ export const STRINGS = {
   'summary.storage':  { zh: '总数据存储', en: 'Total data storage' },
   'summary.capacity': { zh: '可承载数据量（按所选压缩比）', en: 'Usable data capacity (at chosen compression)' },
   'binding.storage':  { zh: '存储受限：存储需 {s} 节点 > 计算需 {c} 节点', en: 'Storage-bound: storage needs {s} nodes > compute needs {c}' },
+  'binding.balanced': { zh: '存储与计算持平：均需 {s} 节点', en: 'Balanced: storage and compute both need {s} nodes' },
   'binding.compute':  { zh: '计算受限：计算需 {c} 节点 > 存储需 {s} 节点（8c32G/TB 经验值）', en: 'Compute-bound: compute needs {c} nodes > storage needs {s} (8c32G per TB rule)' },
   'err.invalid':      { zh: '请输入大于 0 的数据量', en: 'Enter a data size greater than 0' },
   'warn.huge':        { zh: '超出常规规模，请联系售前团队评估', en: 'Beyond typical scale — contact field engineering' },

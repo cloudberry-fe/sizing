@@ -6,6 +6,11 @@ export function toTB(value, unit) {
   return value;
 }
 
+export function bindingType(storageNodes, computeNodes) {
+  if (computeNodes === storageNodes) return 'balanced';
+  return computeNodes > storageNodes ? 'compute' : 'storage';
+}
+
 export function evenUp(n) {
   return n % 2 ? n + 1 : n;
 }
@@ -74,7 +79,7 @@ export function calcPhysical({ dataTB, compressionRatio, presetId, concurrencyFa
           ...layoutBom(layout, perSegTB, p.memGB),
         ] },
     ],
-    binding: { type: computeNodes > storageNodes ? 'compute' : 'storage', storageNodes, computeNodes },
+    binding: { type: bindingType(storageNodes, computeNodes), storageNodes, computeNodes },
     capacityTB: segNodes * usable * compressionRatio,
     sourceKey: p.sourceKey,
   };
@@ -111,7 +116,7 @@ export function calcVM({ dataTB, compressionRatio, profileId, concurrencyFactor 
           ...layoutBom(layout, perSegTB, p.memGB),
         ] },
     ],
-    binding: { type: n.computeNodes > n.storageNodes ? 'compute' : 'storage',
+    binding: { type: bindingType(n.storageNodes, n.computeNodes),
                storageNodes: n.storageNodes, computeNodes: n.computeNodes },
     capacityTB: n.dataNodes * n.usable * compressionRatio,
     profileId: p.id,
@@ -146,7 +151,7 @@ export function calcCloud({ dataTB, compressionRatio, schemeId, concurrencyFacto
       { key: 'oss', count: 1, cpu: null, memGB: null, storageTB: null,
         instance: s.oss, noteKey: 'note.oss' },
     ],
-    binding: { type: n.computeNodes > n.storageNodes ? 'compute' : 'storage',
+    binding: { type: bindingType(n.storageNodes, n.computeNodes),
                storageNodes: n.storageNodes, computeNodes: n.computeNodes },
     capacityTB: n.dataNodes * n.usable * compressionRatio,
     sourceKey: s.sourceKey,

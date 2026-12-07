@@ -54,6 +54,7 @@ test('physical nvme_perf 160TB cr=2: 24 segs/node (192 threads), balanced 4 node
   assert.equal(r.layout.primaries, 24);              // min(192/8, 1536/32=48)
   assert.equal(r.binding.storageNodes, 4);           // ceil(80 / (84.48*0.72/2.333 = 26.07))
   assert.equal(r.binding.computeNodes, 4);           // ceil(80 / 24)
+  assert.equal(r.binding.type, 'balanced');
   assert.equal(role(r, 'segment').count, 4);
   assert.ok(role(r, 'segment').bom.some(b => b.labelKey === 'bom.nic' && b.value === '2 × 100GbE'));
 });
@@ -69,11 +70,11 @@ test('physical capacityTB inverts the formula', () => {
   assert.ok(Math.abs(r.capacityTB - 162.93) < 0.01);
 });
 
-test('physical tie-break: equal storage/compute nodes -> storage-bound (40TB cr=1 sas_std f=2)', () => {
+test('physical tie: equal storage/compute nodes -> balanced (40TB cr=1 sas_std f=2)', () => {
   const r = calcPhysical({ dataTB: 40, compressionRatio: 1, presetId: 'sas_std', concurrencyFactor: 2 });
   assert.equal(r.binding.storageNodes, 5); // ceil(40 / 8.146)
   assert.equal(r.binding.computeNodes, 5); // ceil(40 / min(128/16, 512/64)=8)
-  assert.equal(r.binding.type, 'storage');
+  assert.equal(r.binding.type, 'balanced');
   assert.equal(role(r, 'segment').count, 6);
 });
 

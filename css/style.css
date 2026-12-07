@@ -112,7 +112,7 @@ h2 { font-size: 1.15rem; margin: 18px 0 10px; }
   display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: .85rem;
   font-weight: 600; margin: 6px 0;
 }
-.badge-storage { background: var(--neutral-soft); color: var(--neutral-text); }
+.badge-storage, .badge-balanced { background: var(--neutral-soft); color: var(--neutral-text); }
 .badge-compute { background: var(--orange-soft); color: var(--accent-text); }
 .warn { color: var(--warn); font-weight: 600; margin: 10px 0 0; }
 .callout {
