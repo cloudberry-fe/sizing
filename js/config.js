@@ -16,6 +16,8 @@ export const CONCURRENCY_LEVELS = [
 // capacity per data node.
 // sas_std / ssd_perf: fin-industry 2023 deck (24 disks, 2×RAID5 of 12 → 22 disks usable).
 // nvme_modern: 2025 mainstream practice (12 × 3.84T NVMe, RAID5 → 11 usable).
+// nvme_perf: high-performance, compute-dense (tool default): 2×48C, 1.5T DDR5
+// (64G per segment at 24 segs/node), 24 × 3.84T NVMe in 2×RAID5 of 12, 100GbE.
 export const PHYSICAL_PRESETS = [
   {
     id: 'sas_std', cores: 128, memGB: 512, arrayTB: 26.4, coordStorageTB: 1.8,
@@ -46,6 +48,17 @@ export const PHYSICAL_PRESETS = [
       cpu: '2 × 32C x86 (Xeon SPR / EPYC 9004; HT, 128 threads)', mem: '1024 GB DDR5',
       sysDisk: '2 × 960GB NVMe, RAID1',
       dataDisk: '12 × 3.84TB NVMe U.2', raidKey: 'raid.1x12r5',
+      coordDataDisk: '2 × 1.92TB NVMe, RAID1',
+    },
+    sourceKey: 'source.mainstream',
+  },
+  {
+    id: 'nvme_perf', cores: 192, memGB: 1536, arrayTB: 84.48, coordStorageTB: 1.9,
+    network: '2 × 100GbE',
+    bom: {
+      cpu: '2 × 48C x86 (Xeon 6 / EPYC 9005; HT, 192 threads)', mem: '1536 GB DDR5',
+      sysDisk: '2 × 960GB NVMe, RAID1',
+      dataDisk: '24 × 3.84TB NVMe U.2', raidKey: 'raid.2x12r5nvme',
       coordDataDisk: '2 × 1.92TB NVMe, RAID1',
     },
     sourceKey: 'source.mainstream',

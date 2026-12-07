@@ -88,8 +88,8 @@ storageNodes = max( 2, CEIL( onDiskTB ÷ usableTB ) )</pre>
 <h2>3. <span class="zh">物理机</span><span class="en">Physical</span> · Cloudberry MPP</h2>
 <p class="zh">存储节点数用统一公式，nominalTB 代入 RAID 后阵列容量 arrayTB。方法源自金融行业生产集群实践（2023），统一公式在其基础上补了工作空间项，因此比该实践略保守（例：160TB/压缩比 2 时高吞吐款为 14 台而非原实践的 12 台）。</p>
 <p class="en">Storage nodes use the unified formula with nominalTB = post-RAID array capacity. The method derives from a financial-industry production practice (2023); the unified formula adds the workspace term on top, so it is slightly more conservative (e.g. 14 instead of 12 high-throughput nodes at 160TB / cr 2).</p>
-<p class="zh">三档硬件预设（arrayTB 取 RAID5 后可用盘数 × 单盘容量）：</p>
-<p class="en">Three hardware presets (arrayTB = usable disks after RAID5 × disk size):</p>
+<p class="zh">四档硬件预设（arrayTB 取 RAID5 后可用盘数 × 单盘容量）：</p>
+<p class="en">Four hardware presets (arrayTB = usable disks after RAID5 × disk size):</p>
 <div class="table-wrap"><table>
 <thead><tr>
 <th><span class="zh">预设</span><span class="en">Preset</span></th>
@@ -118,9 +118,17 @@ storageNodes = max( 2, CEIL( onDiskTB ÷ usableTB ) )</pre>
 <td><span class="zh">RAID5（11 盘可用，需三模 RAID 卡或 VROC）</span><span class="en">RAID5 (11 usable; tri-mode RAID or VROC)</span></td>
 <td>42.2 TB</td><td>2×25GbE</td>
 </tr>
+<tr>
+<td><span class="zh">高性能款 · NVMe</span><span class="en">High-performance · NVMe</span></td>
+<td>2×48C / 1536G DDR5</td><td>24 × 3.84TB NVMe U.2</td>
+<td><span class="zh">每 12 盘一组 RAID5 ×2（22 盘可用，需三模 RAID 卡或 VROC）</span><span class="en">2 × RAID5 groups of 12 (22 usable; tri-mode RAID or VROC)</span></td>
+<td>84.5 TB</td><td>2×100GbE</td>
+</tr>
 </tbody></table></div>
 <p class="zh">NVMe 的 RAID 说明：主流 2U 机型支持 12–24 个 U.2/U.3 前置热插拔盘位（经背板直连 CPU PCIe lane，不占用 PCIe 扩展槽；12 盘 × 4 lane = 48 lane，双路 SPR 160 lane / 单路 EPYC 9004 128 lane 足够）；NVMe 硬件 RAID5 需三模（tri-mode）RAID 卡（如 Dell PERC H755N/H965i、Broadcom MegaRAID 9560/9600 系）或 Intel VROC。另一常见路线是 NVMe 不做 RAID（JBOD、每盘独立 XFS），冗余完全依赖 primary/mirror——吞吐更高，但单盘故障即触发 mirror 接管，本工具默认按更保守的 RAID5 计算容量。</p>
 <p class="en">NVMe RAID note: mainstream 2U servers take 12–24 hot-swap U.2/U.3 front bays (backplane-attached to CPU PCIe lanes, consuming no expansion slots; 12 drives × 4 lanes = 48 of the 128–160 lanes on EPYC 9004 / dual-socket SPR); hardware NVMe RAID5 needs a tri-mode controller (Dell PERC H755N/H965i, Broadcom MegaRAID 9560/9600) or Intel VROC. JBOD with mirror-only redundancy is a common higher-throughput alternative — a single disk failure then triggers mirror takeover; this tool sizes conservatively with RAID5.</p>
+<p class="zh">高性能款（工具默认配置）：192 线程按 8 线程 / segment 每台 24 个 primary，1.5T 内存使每 segment 实得 64G（配额 32G 的两倍，用于更大 statement_mem / 排序哈希内存，不改变台数）；24 块 NVMe 占 96 条 PCIe lane，需双路 Xeon 6 / EPYC 9005 级平台；每台 24 个 segment 的数据重分布流量要求 100GbE。存储与计算约束基本平衡（例：160TB / 压缩比 2 → 4 台）。</p>
+<p class="en">High-performance preset (tool default build): 192 threads at 8 per segment → 24 primaries per node; 1.5T memory gives each segment 64G (twice the 32G quota, for larger statement_mem / sort and hash memory — node counts unchanged); 24 NVMe drives use 96 PCIe lanes, needing a dual-socket Xeon 6 / EPYC 9005-class platform; 24 segments' redistribution traffic per node calls for 100GbE. Storage and compute constraints are roughly balanced (e.g. 160TB / cr 2 → 4 nodes).</p>
 <p class="zh">Coordinator 固定 2 台（主+备），同级 CPU/内存，系统盘 RAID1 + 小容量数据阵列。计算约束按整机逻辑核数（2×32C 开 HT = 128 线程）与内存代入通用公式。</p>
 <p class="en">Coordinator is fixed at 2 (primary + standby), same CPU/memory class, RAID1 system disks + a small data array. The compute constraint uses the host's OS-visible logical cores (2×32C with HT = 128 threads) and memory in the common rule.</p>
 

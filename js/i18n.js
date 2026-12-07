@@ -36,6 +36,8 @@ export const STRINGS = {
   'preset.ssd_perf':       { zh: '高吞吐款 · SSD', en: 'High-throughput · SSD' },
   'preset.ssd_perf.desc':  { zh: '2×32C / 1T / 24×960G SSD 双RAID5', en: '2×32C / 1T / 24×960G SSD dual RAID5' },
   'preset.nvme_modern':      { zh: '现代款 · NVMe', en: 'Modern · NVMe' },
+  'preset.nvme_perf':      { zh: '高性能款 · NVMe', en: 'High-performance · NVMe' },
+  'preset.nvme_perf.desc': { zh: '2×48C / 1.5T DDR5 / 24×3.84T NVMe 双RAID5 / 100GbE', en: '2×48C / 1.5T DDR5 / 24×3.84T NVMe dual RAID5 / 100GbE' },
   'preset.nvme_modern.desc': { zh: '2×32C / 1T DDR5 / 12×3.84T NVMe RAID5', en: '2×32C / 1T DDR5 / 12×3.84T NVMe RAID5' },
 
   'vmprofile.title':  { zh: '虚拟机规格', en: 'VM profile' },
@@ -68,6 +70,7 @@ export const STRINGS = {
   'bom.segmem':       { zh: '每 segment 实际内存', en: 'Memory per segment' },
   'bom.host':         { zh: '宿主机要求', en: 'Host requirement' },
   'raid.2x12r5':      { zh: '每 12 块盘一组 RAID5，共 2 组（22 盘可用）', en: '2 × RAID5 groups of 12 (22 disks usable)' },
+  'raid.2x12r5nvme':  { zh: '每 12 块盘一组 RAID5，共 2 组（22 盘可用）；需三模 RAID 卡或 VROC，也可 JBOD 靠 mirror 冗余', en: '2 × RAID5 groups of 12 (22 usable); needs tri-mode RAID or VROC; JBOD + mirror redundancy also viable' },
   'raid.1x12r5':      { zh: '12 盘 RAID5（11 盘可用）；需三模 RAID 卡（PERC H755N/H965i、MegaRAID 9560 级）或 VROC，也可 JBOD 靠 mirror 冗余', en: '12-disk RAID5 (11 usable); needs tri-mode RAID (PERC H755N/H965i, MegaRAID 9560-class) or VROC; JBOD + mirror redundancy also viable' },
 
   'result.title':     { zh: '推荐配置', en: 'Recommended configuration' },

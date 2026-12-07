@@ -49,6 +49,15 @@ test('physical nvme_modern 160TB cr=2: storage-bound 8 nodes (128 logical cores)
   assert.equal(role(r, 'segment').count, 8);
 });
 
+test('physical nvme_perf 160TB cr=2: 24 segs/node (192 threads), balanced 4 nodes, 100GbE', () => {
+  const r = calcPhysical({ dataTB: 160, compressionRatio: 2, presetId: 'nvme_perf' });
+  assert.equal(r.layout.primaries, 24);              // min(192/8, 1536/32=48)
+  assert.equal(r.binding.storageNodes, 4);           // ceil(80 / (84.48*0.72/2.333 = 26.07))
+  assert.equal(r.binding.computeNodes, 4);           // ceil(80 / 24)
+  assert.equal(role(r, 'segment').count, 4);
+  assert.ok(role(r, 'segment').bom.some(b => b.labelKey === 'bom.nic' && b.value === '2 × 100GbE'));
+});
+
 test('physical tiny data floors at 2 segment nodes', () => {
   const r = calcPhysical({ dataTB: 1, compressionRatio: 2, presetId: 'sas_std' });
   assert.equal(role(r, 'segment').count, 2);
@@ -265,7 +274,7 @@ test('cpuUnitKey: cores on physical, vCPU elsewhere', () => {
 });
 
 test('config sanity: presets/profiles/schemes counts, enterprise density = MPP rule', () => {
-  assert.equal(PHYSICAL_PRESETS.length, 3);
+  assert.equal(PHYSICAL_PRESETS.length, 4);
   assert.equal(VM_PROFILES.length, 3);
   assert.equal(CLOUD_SCHEMES.length, 6);
   assert.equal(ENTERPRISE_SEGMENT.vcpuPerTB, 8);
