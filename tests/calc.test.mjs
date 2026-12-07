@@ -9,6 +9,7 @@ import {
 import { PHYSICAL_PRESETS, VM_PROFILES, CLOUD_SCHEMES, ENTERPRISE_SEGMENT } from '../js/config.js';
 
 const role = (r, key) => r.roles.find(x => x.key === key);
+const server = (r, key) => r.servers.find(x => x.key === key);
 
 test('toTB converts units', () => {
   assert.equal(toTB(512, 'GB'), 0.5);
@@ -191,9 +192,36 @@ test('enterprise floors at 2 segments and carries fixed platform roles', () => {
   assert.equal(role(r, 'fdbstateless').count, 9);
   assert.equal(role(r, 'catalog').count, 2);
   assert.equal(role(r, 'catalog').memGB, 32);
-  assert.equal(role(r, 'safekeeper').count, 3);
   assert.equal(role(r, 'entcoord').count, 2);
+  assert.equal(role(r, 'lbhttps').count, 1);
+  assert.equal(role(r, 'lbsql').count, 1);
+  assert.equal(role(r, 'regiondb').count, 1);
   assert.equal(r.binding, null);
+});
+
+test('enterprise: UnionStore (TpServer) is opt-in — FDB and UnionStore are alternative metadata backends', () => {
+  assert.equal(role(calcEnterprise({ dataTB: 100 }), 'safekeeper'), undefined);
+  const r = calcEnterprise({ dataTB: 100, unionStore: true });
+  assert.equal(role(r, 'tpserver').count, 1);
+  assert.equal(role(r, 'safekeeper').count, 3);
+  assert.equal(role(r, 'pageserver').count, 1);
+  assert.equal(role(r, 'storagebroker').count, 1);
+});
+
+test('enterprise physical servers: 100TB std packs into 8 compute + 3 platform + 6 OSS', () => {
+  const r = calcEnterprise({ dataTB: 100 });
+  assert.equal(server(r, 'k8scompute').count, 8);   // 14 x 8c32G segments per 128T/512G node @90%
+  assert.equal(server(r, 'k8splatform').count, 3);  // FDB triple replication -> 3 fault domains minimum
+  assert.equal(server(r, 'ossnode').count, 6);      // EC 4+2 minimum
+});
+
+test('enterprise physical servers scale with data, concurrency, UnionStore; OSS pool optional', () => {
+  const big = calcEnterprise({ dataTB: 1000 });
+  assert.equal(server(big, 'k8scompute').count, 72);
+  assert.equal(server(big, 'ossnode').count, 11);   // 1000 x 1.5 / 0.75 = 2000T raw / 192T
+  assert.equal(server(calcEnterprise({ dataTB: 100, concurrencyFactor: 1.5 }), 'k8scompute').count, 12); // 9 segs/node
+  assert.equal(server(calcEnterprise({ dataTB: 100, unionStore: true }), 'k8splatform').count, 3);
+  assert.equal(server(calcEnterprise({ dataTB: 100, onPremOSS: false }), 'ossnode'), undefined);
 });
 
 // --- Shared ---

@@ -102,7 +102,8 @@ function compute() {
   } else if (state.infra === 'cloud') {
     r = calcCloud({ dataTB, compressionRatio, schemeId: state.schemeId, concurrencyFactor, mirrorless: $('mirrorless').checked });
   } else {
-    r = calcEnterprise({ dataTB, concurrencyFactor });
+    r = calcEnterprise({ dataTB, concurrencyFactor,
+      unionStore: $('unionstore').checked, onPremOSS: $('onprem-oss').checked });
   }
 
   $('huge-warning').hidden = dataTB <= 10240;
@@ -126,11 +127,18 @@ function compute() {
     badge.textContent = fmt(`binding.${r.binding.type}`, { s: r.binding.storageNodes, c: r.binding.computeNodes });
   } else badge.hidden = true;
 
-  $('role-table').querySelector('tbody').innerHTML = r.roles.map(role => `<tr>
+  const rowsHtml = list => list.map(role => `<tr>
     <td>${t('role.' + role.key, state.lang)}</td><td class="num">${role.count}</td>
     <td>${specText(role)}</td><td class="note">${t(role.noteKey, state.lang)}</td></tr>`).join('');
+  $('role-table').querySelector('tbody').innerHTML = rowsHtml(r.roles);
+  // Container results list pods; the physical servers they pack into get their own table.
+  const pods = !!r.servers;
+  $('col-count').textContent = t(pods ? 'col.count.pods' : 'col.count', state.lang);
+  $('col-spec').textContent = t(pods ? 'col.spec.pods' : 'col.spec', state.lang);
+  $('server-block').hidden = !pods;
+  if (pods) $('server-table').querySelector('tbody').innerHTML = rowsHtml(r.servers);
 
-  const s = summarize(r.roles);
+  const s = summarize(r.servers || r.roles);
   const rows = [
     ['summary.nodes', s.nodes],
     ['summary.cpu', fmtNum(s.cpu)],
@@ -154,6 +162,9 @@ function showAdvancedFor(infra) {
   });
   document.querySelectorAll('.lightning-only').forEach(el => {
     el.hidden = infra === 'container';
+  });
+  document.querySelectorAll('.container-only').forEach(el => {
+    el.hidden = infra !== 'container';
   });
   updateMirrorlessRow();
 }
@@ -193,7 +204,7 @@ $('lang-toggle').addEventListener('click', () => {
   compute();
 });
 
-['data-size', 'data-unit', 'compression', 'concurrency', 'mirrorless']
+['data-size', 'data-unit', 'compression', 'concurrency', 'mirrorless', 'unionstore', 'onprem-oss']
   .forEach(id => $(id).addEventListener('input', compute));
 
 applyLang();

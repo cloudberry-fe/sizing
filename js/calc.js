@@ -1,4 +1,4 @@
-import { COMPUTE_RULE, PHYSICAL_PRESETS, VM_PROFILES, VM_COORD, CLOUD_SCHEMES, ENTERPRISE_SEGMENT, ENTERPRISE_COORD, ENTERPRISE_FIXED } from './config.js';
+import { COMPUTE_RULE, PHYSICAL_PRESETS, VM_PROFILES, VM_COORD, CLOUD_SCHEMES, ENTERPRISE_SEGMENT, ENTERPRISE_COORD, ENTERPRISE_FIXED, CLOUD_PHYSICAL } from './config.js';
 
 export function toTB(value, unit) {
   if (unit === 'GB') return value / 1024;
@@ -153,30 +153,76 @@ export function calcCloud({ dataTB, compressionRatio, schemeId, concurrencyFacto
   };
 }
 
-export function calcEnterprise({ dataTB, concurrencyFactor = 1 }) {
+function physBom(b) {
+  return [
+    { labelKey: 'bom.cpu', value: b.cpu },
+    { labelKey: 'bom.mem', value: b.mem },
+    { labelKey: 'bom.sysdisk', value: b.sysDisk },
+    { labelKey: 'bom.datadisk', value: b.dataDisk },
+    { labelKey: 'bom.nic', value: b.nic },
+  ];
+}
+
+// Pack pods into the three physical pools described in CLOUD_PHYSICAL.
+function enterpriseServers(roles, segment, dataTB, onPremOSS) {
+  const P = CLOUD_PHYSICAL, f = P.allocatable;
+  const c = P.compute, p = P.platform, o = P.oss;
+  const segsPerNode = Math.min(
+    Math.floor(c.cores * f / segment.cpu),
+    Math.floor(c.memGB * f / segment.memGB),
+    Math.floor(c.localTB / segment.storageTB));
+  const computeNodes = Math.max(c.minNodes, Math.ceil(segment.count / segsPerNode));
+
+  const plat = summarize(roles.filter(r => r !== segment));
+  const platformNodes = Math.max(p.minNodes,
+    Math.ceil(plat.cpu / (p.cores * f)),
+    Math.ceil(plat.memGB / (p.memGB * f)),
+    Math.ceil(plat.storageTB / p.localTB));
+
+  const servers = [
+    { key: 'k8scompute', count: computeNodes, cpu: c.cores, memGB: c.memGB, storageTB: c.localTB,
+      cpuUnitKey: 'unit.cores', noteKey: 'note.k8scompute', bom: physBom(c.bom) },
+    { key: 'k8splatform', count: platformNodes, cpu: p.cores, memGB: p.memGB, storageTB: p.localTB,
+      cpuUnitKey: 'unit.cores', noteKey: 'note.k8splatform', bom: physBom(p.bom) },
+  ];
+  if (onPremOSS) {
+    const rawTB = dataTB * (o.ecData + o.ecParity) / o.ecData / o.fill;
+    const nodeTB = o.disks * o.diskTB;
+    servers.push({ key: 'ossnode', count: Math.max(o.minNodes, Math.ceil(rawTB / nodeTB)),
+      cpu: o.cores, memGB: o.memGB, storageTB: nodeTB, cpuUnitKey: 'unit.cores', noteKey: 'note.ossnode',
+      bom: physBom(o.bom) });
+  }
+  return servers;
+}
+
+export function calcEnterprise({ dataTB, concurrencyFactor = 1, unionStore = false, onPremOSS = true }) {
   const segments = Math.max(2, Math.ceil(dataTB / ENTERPRISE_SEGMENT.tbPerSegment));
   const coordCount = Math.min(ENTERPRISE_COORD.maxCount, Math.ceil(ENTERPRISE_COORD.baseCount * concurrencyFactor));
   // Local disk = cache + spill; spill grows with concurrent queries, so the
   // cache scales with the concurrency factor (vendor spec range 500G-1T).
   const cacheTB = ENTERPRISE_SEGMENT.tbPerSegment * ENTERPRISE_SEGMENT.cacheRatio * concurrencyFactor;
-  const fixed = ENTERPRISE_FIXED.map(r =>
-    r.key === 'oss' ? { ...r, bom: [{ labelKey: 'bom.osscap', value: `≈ ${Math.ceil(dataTB)} TB` }] } : r);
+  const fixed = ENTERPRISE_FIXED
+    .filter(r => unionStore || !r.unionStore)
+    .map(r => r.key === 'oss' ? { ...r, bom: [{ labelKey: 'bom.osscap', value: `≈ ${Math.ceil(dataTB)} TB` }] } : r);
+  const segment = { key: 'segment', count: segments,
+    cpu: ENTERPRISE_SEGMENT.vcpuPerTB * concurrencyFactor,
+    memGB: ENTERPRISE_SEGMENT.memGBPerTB * concurrencyFactor,
+    storageTB: cacheTB, cpuUnitKey: 'unit.vcpu',
+    noteKey: 'note.segment.enterprise',
+    bom: [
+      { labelKey: 'bom.perseg', value: `${ENTERPRISE_SEGMENT.tbPerSegment} TB` },
+      { labelKey: 'bom.cache', value: `${cacheTB >= 1 ? cacheTB + 'T' : cacheTB * 1024 + 'G'}` },
+    ] };
+  const roles = [
+    ...fixed,
+    { key: 'entcoord', count: coordCount, cpu: ENTERPRISE_COORD.vcpu, memGB: ENTERPRISE_COORD.memGB,
+      storageTB: ENTERPRISE_COORD.storageTB, cpuUnitKey: 'unit.vcpu', noteKey: 'note.entcoord' },
+    segment,
+  ];
   return {
     product: 'enterprise',
-    roles: [
-      ...fixed,
-      { key: 'entcoord', count: coordCount, cpu: ENTERPRISE_COORD.vcpu, memGB: ENTERPRISE_COORD.memGB,
-        storageTB: ENTERPRISE_COORD.storageTB, cpuUnitKey: 'unit.vcpu', noteKey: 'note.entcoord' },
-      { key: 'segment', count: segments,
-        cpu: ENTERPRISE_SEGMENT.vcpuPerTB * concurrencyFactor,
-        memGB: ENTERPRISE_SEGMENT.memGBPerTB * concurrencyFactor,
-        storageTB: cacheTB, cpuUnitKey: 'unit.vcpu',
-        noteKey: 'note.segment.enterprise',
-        bom: [
-          { labelKey: 'bom.perseg', value: `${ENTERPRISE_SEGMENT.tbPerSegment} TB` },
-          { labelKey: 'bom.cache', value: `${cacheTB >= 1 ? cacheTB + 'T' : cacheTB * 1024 + 'G'}` },
-        ] },
-    ],
+    roles,
+    servers: enterpriseServers(roles, segment, dataTB, onPremOSS),
     binding: null,
     capacityTB: null,
   };

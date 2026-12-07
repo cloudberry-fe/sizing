@@ -118,21 +118,47 @@ export const CLOUD_SCHEMES = [
 export const ENTERPRISE_SEGMENT = { vcpuPerTB: 8, memGBPerTB: 32, tbPerSegment: 1, cacheRatio: 0.5 };
 export const ENTERPRISE_COORD = { vcpu: 8, memGB: 32, storageTB: 0.5, baseCount: 2, maxCount: 10 };
 
-// Fixed components per HashData Enterprise v4.8 spec §2.6 (production minimum).
-// Metadata moved from UnionStore to FoundationDB; UnionStore stays as TP Server.
-// PVC ranges take the upper bound.
+// Fixed components per HashData Enterprise v4.8 / SynxDB Cloud v0.9 spec §2.6
+// (production minimum) plus the external dependencies from the Cloud docs
+// "System Deployment Architecture" (L4 LBs, Region DB). PVC ranges take the
+// upper bound. FDB and UnionStore are alternative per-account metadata
+// backends; UnionStore (TpServer group) is opt-in.
 export const ENTERPRISE_FIXED = [
-  { key: 'fdbstorage',    count: 12, cpu: 2,  memGB: 8,  storageTB: 300 / 1024,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstorage' },
-  { key: 'fdblog',        count: 7,  cpu: 2,  memGB: 8,  storageTB: 300 / 1024,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdblog' },
+  { key: 'fdbstorage',    count: 12, cpu: 2,  memGB: 8,  storageTB: 300 / 1024, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstorage' },
+  { key: 'fdblog',        count: 7,  cpu: 2,  memGB: 8,  storageTB: 300 / 1024, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdblog' },
   { key: 'fdbstateless',  count: 9,  cpu: 1,  memGB: 4,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdbstateless' },
   { key: 'fdboperator',   count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.fdboperator' },
   { key: 'catalog',       count: 2,  cpu: 8,  memGB: 32, storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.catalog' },
-  { key: 'tpserver',      count: 1,  cpu: 8,  memGB: 16, storageTB: 0.5,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.tpserver' },
-  { key: 'safekeeper',    count: 3,  cpu: 8,  memGB: 16, storageTB: 0.5,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.safekeeper' },
-  { key: 'pageserver',    count: 1,  cpu: 8,  memGB: 16, storageTB: 1,    cpuUnitKey: 'unit.vcpu', noteKey: 'note.pageserver' },
-  { key: 'storagebroker', count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.storagebroker' },
-  { key: 'dbaas',         count: 1,  cpu: 2,  memGB: 8,  storageTB: 300 / 1024,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.dbaas' },
+  { key: 'tpserver',      count: 1,  cpu: 8,  memGB: 16, storageTB: 0.5,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.tpserver', unionStore: true },
+  { key: 'safekeeper',    count: 3,  cpu: 8,  memGB: 16, storageTB: 0.5,  cpuUnitKey: 'unit.vcpu', noteKey: 'note.safekeeper', unionStore: true },
+  { key: 'pageserver',    count: 1,  cpu: 8,  memGB: 16, storageTB: 1,    cpuUnitKey: 'unit.vcpu', noteKey: 'note.pageserver', unionStore: true },
+  { key: 'storagebroker', count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.storagebroker', unionStore: true },
+  { key: 'dbaas',         count: 1,  cpu: 2,  memGB: 8,  storageTB: 300 / 1024, cpuUnitKey: 'unit.vcpu', noteKey: 'note.dbaas' },
   { key: 'cloudbeaver',   count: 1,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.cloudbeaver' },
   { key: 'monitoring',    count: 4,  cpu: 1,  memGB: 2,  storageTB: null, cpuUnitKey: 'unit.vcpu', noteKey: 'note.monitoring' },
+  { key: 'regiondb',      count: 1,  cpu: null, memGB: null, storageTB: null, noteKey: 'note.regiondb' },
+  { key: 'lbhttps',       count: 1,  cpu: null, memGB: null, storageTB: null, noteKey: 'note.lbhttps' },
+  { key: 'lbsql',         count: 1,  cpu: null, memGB: null, storageTB: null, noteKey: 'note.lbsql' },
   { key: 'oss',           count: 1,  cpu: null, memGB: null, storageTB: null, noteKey: 'note.oss' },
 ];
+
+// Physical servers for the compute-storage-separation form factor. The vendor
+// docs stop at pod level (only hint: TPC-DS ran 36 segment pods on 5 x 48C/96G
+// workers), so pods are bin-packed into three pools. Tool assumptions:
+// - allocatable = 90% of each K8s worker (kubelet/system + node-exporter);
+// - compute pool: segment pods, local NVMe backs the cache PVCs;
+// - platform pool: every other pod, SSD backs their PVCs; >=3 nodes so FDB
+//   triple replication spans 3 fault domains;
+// - OSS pool (on-prem Ceph/MinIO): EC 4+2, 75% fill, >=6 nodes for EC 4+2.
+export const CLOUD_PHYSICAL = {
+  allocatable: 0.9,
+  compute: { cores: 128, memGB: 512, localTB: 2 * 3.84, minNodes: 2,
+    bom: { cpu: '2 × 32C x86 (HT, 128 threads)', mem: '512 GB', sysDisk: '2 × 480GB SSD, RAID1',
+           dataDisk: '2 × 3.84TB NVMe (LocalPV)', nic: '2 × 25GbE' } },
+  platform: { cores: 64, memGB: 256, localTB: 4 * 1.92, minNodes: 3,
+    bom: { cpu: '2 × 16C x86 (HT, 64 threads)', mem: '256 GB', sysDisk: '2 × 480GB SSD, RAID1',
+           dataDisk: '4 × 1.92TB SSD (LocalPV)', nic: '2 × 25GbE' } },
+  oss: { disks: 12, diskTB: 16, ecData: 4, ecParity: 2, fill: 0.75, minNodes: 6, cores: 32, memGB: 128,
+    bom: { cpu: '2 × 8C x86 (HT, 32 threads)', mem: '128 GB', sysDisk: '2 × 480GB SSD, RAID1',
+           dataDisk: '12 × 16TB 7.2K HDD (+ 2 × 1.92TB NVMe metadata)', nic: '2 × 25GbE' } },
+};

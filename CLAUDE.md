@@ -23,15 +23,16 @@ Zero-build vanilla JS (ES modules):
   `nodeUsableTB(nominal, mirrored)` = nominal × 0.9 × 0.8 ÷ (copies + 1/3). Four paths:
   `calcPhysical`, `calcVM`, `calcCloud` (nodes = max(storage, compute), evenUp only when
   mirrored; `mirrorless` opt-in for VM + managed-disk cloud schemes), `calcEnterprise`
-  (1TB/segment, cache = 50% × factor). All return the same `Result` shape (`roles[]` with
+  (1TB/segment, cache = 50% × factor; UnionStore opt-in; also returns `servers[]` — pods
+  bin-packed into compute/platform/OSS physical pools per `CLOUD_PHYSICAL`). All return the same `Result` shape (`roles[]` with
   optional `bom[]`, `binding`, `capacityTB`); `summarize(roles)` totals resources.
 - `js/i18n.js` — zh/en flat string table, `t(key, lang)`.
 - `js/app.js` — DOM wiring only; no sizing math. Selection state lives in the `state`
   object, not in rebuilt DOM (language toggle must never reset user choices).
 - Formula provenance: internal design docs in `/home/ryan/docs/sizing/design-docs/`
   (legacy sizing tool v2.1, HashData Deployment Spec 2025, fin-industry customer deck 2023,
-  MPP 7.7 Cloud Technical Recommendations, HashData Enterprise v4.8 spec §2.6 for the
-  compute-storage-separation fixed components — FDB metadata).
+  MPP 7.7 Cloud Technical Recommendations, HashData Enterprise v4.8 / SynxDB Cloud v0.9 spec §2.6 +
+  Cloud docs "System Deployment Architecture" for compute-storage separation — FDB metadata).
 
 Tests regression-pin known values from the source documents (customer-deck 160TB → 10/12 nodes,
 Azure 50TB → 88 nodes, etc.) — keep them passing when touching formulas.

@@ -185,8 +185,29 @@ localCache  = 1TB × 50% × f          # std 500G / high 750G / very high 1T</pr
 <p class="en">Two-layer storage design: <strong>OSS capacity ≈ business data size</strong> (compression is off in this form factor), scales on demand and never drives node counts — the result page states the expected capacity; <strong>segment local disks are cache + spill only</strong>, baselined at 50% of managed data and scaled by the concurrency factor, since spill volume grows with concurrent queries (500G–1T, matching the vendor spec range).</p>
 <p class="zh">注：v4.8 规格书给出的 segment 参考密度为 8C/16G 支撑约 500GB；本工具沿用全路径统一的 8 vCPU / 32G 每 TB 规则。</p>
 <p class="en">Note: the v4.8 spec quotes 8C/16G per ~500GB as a segment reference density; this tool keeps the unified 8 vCPU / 32G per TB rule across all paths.</p>
-<p class="zh">Coordinator 8 vCPU / 32G、PVC 500G（1 写 + 只读）：标准并发 2 个，高并发档按 ⌈2 × f⌉ 增加只读节点（单账户最多 10）。其余固定组件按 v4.8 规格书 §2.6 生产最低配置（PVC 取区间上限）：元数据已由 UnionStore 改为 <strong>FoundationDB</strong>——storage ×12（2C/8G，SSD 300G）、transaction log ×7（2C/8G，SSD 300G，3N+1）、stateless ×9（1C/4G）、fdb-operator ×1、Catalog ×2（8C/32G，一写多读）；UnionStore 作为 TpServer 保留——TP Server ×1 + SafeKeeper ×3（8C/16G，500G）+ PageServer ×1（8C/16G，1T）+ Storage-Broker ×1；DBaaS 控制台 + CloudBeaver；监控 4 个小容器（另需每个 K8s 节点 1 个 node-exporter）；OSS。HashML、智能体 AI 为可选组件，不计入。</p>
-<p class="en">Coordinators are 8 vCPU / 32G with a 500G PVC (1 writer + read-only): 2 at standard concurrency, ⌈2 × f⌉ at higher tiers (max 10 per account). All other fixed components follow the v4.8 spec §2.6 production minimum (PVC ranges at their upper bound): metadata moved from UnionStore to <strong>FoundationDB</strong> — storage ×12 (2C/8G, 300G SSD), transaction log ×7 (2C/8G, 300G SSD, 3N+1), stateless ×9 (1C/4G), fdb-operator ×1, Catalog ×2 (8C/32G, one writer / many readers); UnionStore remains as the TpServer — TP Server ×1 + SafeKeeper ×3 (8C/16G, 500G) + PageServer ×1 (8C/16G, 1T) + Storage-Broker ×1; DBaaS console + CloudBeaver; 4 monitoring containers (plus one node-exporter per K8s node); OSS. Optional HashML and AI-agent components are not included.</p>
+<p class="zh">Coordinator 8 vCPU / 32G、PVC 500G（1 写 + 只读）：标准并发 2 个，高并发档按 ⌈2 × f⌉ 增加只读节点（单账户最多 10）。其余组件按 v4.8 / Cloud v0.9 规格书 §2.6 生产最低配置（PVC 取区间上限）：元数据后端 <strong>FoundationDB</strong>——storage ×12（2C/8G，SSD 300G）、transaction log ×7（2C/8G，SSD 300G，3N+1）、stateless ×9（1C/4G）、fdb-operator ×1、Catalog ×2（8C/32G，一写多读）；DBaaS 控制台 + CloudBeaver；监控 4 个小容器（另需每个 K8s 节点 1 个 node-exporter）。按部署架构文档补充外部依赖：Region DB（外部 PostgreSQL，生产必需）、L4 负载均衡（HTTPS ×1 + 每租户账户 SQL/TCP ×1）、OSS。<strong>UnionStore 与 FDB 是按账户二选一的元数据后端</strong>，UnionStore 同时也是行存引擎；TpServer 组（TP Server ×1 + SafeKeeper ×3 + PageServer ×1 + Storage-Broker ×1）默认不计入，在高级选项勾选后加入。HashML、智能体 AI 为可选组件，不计入。</p>
+<p class="en">Coordinators are 8 vCPU / 32G with a 500G PVC (1 writer + read-only): 2 at standard concurrency, ⌈2 × f⌉ at higher tiers (max 10 per account). Other components follow the v4.8 / Cloud v0.9 spec §2.6 production minimum (PVC ranges at their upper bound): <strong>FoundationDB</strong> metadata backend — storage ×12 (2C/8G, 300G SSD), transaction log ×7 (2C/8G, 300G SSD, 3N+1), stateless ×9 (1C/4G), fdb-operator ×1, Catalog ×2 (8C/32G, one writer / many readers); DBaaS console + CloudBeaver; 4 monitoring containers (plus one node-exporter per K8s node). External dependencies from the deployment-architecture docs: Region DB (external PostgreSQL, required in production), L4 load balancers (HTTPS ×1 + SQL/TCP ×1 per tenant account), OSS. <strong>UnionStore and FDB are alternative per-account metadata backends</strong>, and UnionStore is also a row-store engine; the TpServer group (TP Server ×1 + SafeKeeper ×3 + PageServer ×1 + Storage-Broker ×1) is excluded by default and added via the advanced option. Optional HashML and AI-agent components are not included.</p>
+<h3><span class="zh">物理服务器（节点池装箱）</span><span class="en">Physical servers (node-pool bin-packing)</span></h3>
+<p class="zh">厂商文档只给到 Pod 级规格（唯一的物理参考是 TPC-DS 环境：5 台 48C/96G 工作节点承载 36 个 4C/8G segment Pod），因此物理配置由 Pod 清单装箱推算，以下参数为本工具假设：每台 K8s 节点按 90% 可分配（余量给 kubelet / 系统 / node-exporter）。</p>
+<p class="en">Vendor docs stop at pod level (the only physical reference is the TPC-DS setup: 5 × 48C/96G workers running 36 × 4C/8G segment pods), so servers are derived by bin-packing the pod list. The parameters below are this tool's assumptions; each K8s node is 90% allocatable (the rest for kubelet / system / node-exporter).</p>
+<pre class="zh">计算池   2×32C HT(128 线程) / 512G / 2×3.84T NVMe / 2×25GbE
+         每台 segment 数 = min(⌊128×0.9 ÷ segCPU⌋, ⌊512×0.9 ÷ segMem⌋, ⌊7.68T ÷ 缓存⌋)
+         台数 = max(2, ⌈segments ÷ 每台 segment 数⌉)
+平台池   2×16C HT(64 线程) / 256G / 4×1.92T SSD / 2×25GbE
+         台数 = max(3, ⌈ΣCPU ÷ 57.6⌉, ⌈Σ内存 ÷ 230.4G⌉, ⌈ΣPVC ÷ 7.68T⌉)   # 3 = FDB 三副本故障域
+OSS 池   12×16T HDD / 128G / 2×25GbE（私有化时，可关闭）
+         台数 = max(6, ⌈数据量 × 1.5 ÷ 0.75 ÷ 192T⌉)                    # EC 4+2，75% 水位
+# 例：100TB 标准并发 → 计算 8 + 平台 3 + OSS 6</pre>
+<pre class="en">compute   2×32C HT (128 threads) / 512G / 2×3.84T NVMe / 2×25GbE
+          segsPerNode = min(⌊128×0.9 ÷ segCPU⌋, ⌊512×0.9 ÷ segMem⌋, ⌊7.68T ÷ cache⌋)
+          nodes = max(2, ⌈segments ÷ segsPerNode⌉)
+platform  2×16C HT (64 threads) / 256G / 4×1.92T SSD / 2×25GbE
+          nodes = max(3, ⌈ΣCPU ÷ 57.6⌉, ⌈ΣMem ÷ 230.4G⌉, ⌈ΣPVC ÷ 7.68T⌉)   # 3 = FDB fault domains
+OSS       12×16T HDD / 128G / 2×25GbE (on-prem only, can be switched off)
+          nodes = max(6, ⌈dataTB × 1.5 ÷ 0.75 ÷ 192T⌉)                     # EC 4+2, 75% fill
+# e.g. 100TB at standard concurrency → 8 compute + 3 platform + 6 OSS</pre>
+<p class="zh">Region DB 与 L4 负载均衡可用虚拟机 / 现有设备承载，不计入物理服务器。资源汇总在该形态下按物理服务器统计。</p>
+<p class="en">Region DB and the L4 load balancers can run on VMs / existing appliances and are not counted as servers. In this form factor the resource summary counts physical servers.</p>
 
 <h2>7. <span class="zh">汇总与可承载容量</span><span class="en">Totals &amp; usable capacity</span></h2>
 <p class="zh">资源汇总 = Σ(各角色节点数 × 每节点规格)。「可承载数据量」是把最终节点数代回存储公式反推的上限——它 ≥ 你输入的数据量，差值就是本方案的自然余量。</p>
