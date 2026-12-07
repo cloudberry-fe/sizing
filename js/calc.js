@@ -1,4 +1,4 @@
-import { COMPUTE_RULE, PHYSICAL_PRESETS, VM_PROFILES, VM_COORD, CLOUD_SCHEMES, ENTERPRISE_SEGMENT, ENTERPRISE_COORD, ENTERPRISE_FIXED, CLOUD_PHYSICAL } from './config.js';
+import { COMPUTE_RULE, PHYSICAL_PRESETS, VM_PROFILES, VM_COORD, CLOUD_SCHEMES, ENTERPRISE_SEGMENT, ENTERPRISE_COORD, ENTERPRISE_FIXED, ENTERPRISE_HIGHPERF, CLOUD_PHYSICAL } from './config.js';
 
 export function toTB(value, unit) {
   if (unit === 'GB') return value / 1024;
@@ -164,9 +164,13 @@ function physBom(b) {
 }
 
 // Pack pods into the three physical pools described in CLOUD_PHYSICAL.
-function enterpriseServers(roles, segment, dataTB, onPremOSS) {
+function enterpriseServers(roles, segment, dataTB, onPremOSS, highPerf) {
   const P = CLOUD_PHYSICAL, f = P.allocatable;
-  const c = P.compute, p = P.platform, o = P.oss;
+  const p = P.platform;
+  const c = highPerf
+    ? { ...P.compute, ...P.computeHighPerf, bom: { ...P.compute.bom, ...P.computeHighPerf.bom } }
+    : P.compute;
+  const o = highPerf ? { ...P.oss, bom: { ...P.oss.bom, nic: P.highPerfNic } } : P.oss;
   const segsPerNode = Math.min(
     Math.floor(c.cores * f / segment.cpu),
     Math.floor(c.memGB * f / segment.memGB),
@@ -195,23 +199,29 @@ function enterpriseServers(roles, segment, dataTB, onPremOSS) {
   return servers;
 }
 
-export function calcEnterprise({ dataTB, concurrencyFactor = 1, unionStore = false, onPremOSS = true }) {
+const sizeText = tb => tb >= 1 ? `${+tb.toFixed(2)}T` : `${Math.round(tb * 1024)}G`;
+
+export function calcEnterprise({ dataTB, concurrencyFactor = 1, unionStore = false, onPremOSS = true, highPerf = false }) {
   const segments = Math.max(2, Math.ceil(dataTB / ENTERPRISE_SEGMENT.tbPerSegment));
   const coordCount = Math.min(ENTERPRISE_COORD.maxCount, Math.ceil(ENTERPRISE_COORD.baseCount * concurrencyFactor));
   // Local disk = cache + spill; spill grows with concurrent queries, so the
   // cache scales with the concurrency factor (vendor spec range 500G-1T).
-  const cacheTB = ENTERPRISE_SEGMENT.tbPerSegment * ENTERPRISE_SEGMENT.cacheRatio * concurrencyFactor;
+  const cacheRatio = highPerf ? ENTERPRISE_HIGHPERF.cacheRatio : ENTERPRISE_SEGMENT.cacheRatio;
+  const cacheTB = ENTERPRISE_SEGMENT.tbPerSegment * cacheRatio * concurrencyFactor;
+  const plasmaGB = highPerf ? ENTERPRISE_HIGHPERF.plasmaGB : 0;
   const fixed = ENTERPRISE_FIXED
     .filter(r => unionStore || !r.unionStore)
     .map(r => r.key === 'oss' ? { ...r, bom: [{ labelKey: 'bom.osscap', value: `≈ ${Math.ceil(dataTB)} TB` }] } : r);
   const segment = { key: 'segment', count: segments,
     cpu: ENTERPRISE_SEGMENT.vcpuPerTB * concurrencyFactor,
-    memGB: ENTERPRISE_SEGMENT.memGBPerTB * concurrencyFactor,
+    memGB: ENTERPRISE_SEGMENT.memGBPerTB * concurrencyFactor + plasmaGB,
     storageTB: cacheTB, cpuUnitKey: 'unit.vcpu',
     noteKey: 'note.segment.enterprise',
     bom: [
       { labelKey: 'bom.perseg', value: `${ENTERPRISE_SEGMENT.tbPerSegment} TB` },
-      { labelKey: 'bom.cache', value: `${cacheTB >= 1 ? cacheTB + 'T' : cacheTB * 1024 + 'G'}` },
+      { labelKey: 'bom.cache', value: sizeText(cacheTB) },
+      { labelKey: 'bom.gopher', value: `≈ ${sizeText(cacheTB * ENTERPRISE_SEGMENT.gopherRatio)}` },
+      ...(plasmaGB ? [{ labelKey: 'bom.plasma', value: `${plasmaGB}G` }] : []),
     ] };
   const roles = [
     ...fixed,
@@ -222,7 +232,7 @@ export function calcEnterprise({ dataTB, concurrencyFactor = 1, unionStore = fal
   return {
     product: 'enterprise',
     roles,
-    servers: enterpriseServers(roles, segment, dataTB, onPremOSS),
+    servers: enterpriseServers(roles, segment, dataTB, onPremOSS, highPerf),
     binding: null,
     capacityTB: null,
   };

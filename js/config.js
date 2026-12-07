@@ -115,7 +115,13 @@ export const CLOUD_SCHEMES = [
 // the tool keeps the unified 8c32G/TB rule.)
 // Coordinators (v4.8: 8C/32G, 1 writer + read-only, max 10 per account):
 // 2 at <=80, ceil(2 x factor) at higher tiers for metadata concurrency.
-export const ENTERPRISE_SEGMENT = { vcpuPerTB: 8, memGBPerTB: 32, tbPerSegment: 1, cacheRatio: 0.5 };
+// gopherRatio: vendor guidance sets gopher_local_capacity_mb ≈ 30% of local
+// disk; the rest is spill/temp space.
+export const ENTERPRISE_SEGMENT = { vcpuPerTB: 8, memGBPerTB: 32, tbPerSegment: 1, cacheRatio: 0.5, gopherRatio: 0.3 };
+// High-performance option (tool defaults, no vendor figure): local NVMe
+// doubled to 1T per TB managed (hot-set coverage), plus an 8G Plasma L1
+// Gopher read cache per segment (gopher_plasma_size_mb, lives in /dev/shm).
+export const ENTERPRISE_HIGHPERF = { cacheRatio: 1, plasmaGB: 8 };
 export const ENTERPRISE_COORD = { vcpu: 8, memGB: 32, storageTB: 0.5, baseCount: 2, maxCount: 10 };
 
 // Fixed components per HashData Enterprise v4.8 / SynxDB Cloud v0.9 spec §2.6
@@ -158,6 +164,10 @@ export const CLOUD_PHYSICAL = {
   platform: { cores: 64, memGB: 256, localTB: 4 * 1.92, minNodes: 3,
     bom: { cpu: '2 × 16C x86 (HT, 64 threads)', mem: '256 GB', sysDisk: '2 × 480GB SSD, RAID1',
            dataDisk: '4 × 1.92TB SSD (LocalPV)', nic: '2 × 25GbE' } },
+  // High-performance option swaps in these compute-node fields; OSS gets 100GbE.
+  computeHighPerf: { memGB: 768, localTB: 2 * 7.68,
+    bom: { mem: '768 GB', dataDisk: '2 × 7.68TB NVMe (LocalPV)', nic: '2 × 100GbE' } },
+  highPerfNic: '2 × 100GbE',
   oss: { disks: 12, diskTB: 16, ecData: 4, ecParity: 2, fill: 0.75, minNodes: 6, cores: 32, memGB: 128,
     bom: { cpu: '2 × 8C x86 (HT, 32 threads)', mem: '128 GB', sysDisk: '2 × 480GB SSD, RAID1',
            dataDisk: '12 × 16TB 7.2K HDD (+ 2 × 1.92TB NVMe metadata)', nic: '2 × 25GbE' } },

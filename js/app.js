@@ -103,7 +103,7 @@ function compute() {
     r = calcCloud({ dataTB, compressionRatio, schemeId: state.schemeId, concurrencyFactor, mirrorless: $('mirrorless').checked });
   } else {
     r = calcEnterprise({ dataTB, concurrencyFactor,
-      unionStore: $('unionstore').checked, onPremOSS: $('onprem-oss').checked });
+      unionStore: $('unionstore').checked, onPremOSS: $('onprem-oss').checked, highPerf: $('highperf').checked });
   }
 
   $('huge-warning').hidden = dataTB <= 10240;
@@ -204,7 +204,7 @@ $('lang-toggle').addEventListener('click', () => {
   compute();
 });
 
-['data-size', 'data-unit', 'compression', 'concurrency', 'mirrorless', 'unionstore', 'onprem-oss']
+['data-size', 'data-unit', 'compression', 'concurrency', 'mirrorless', 'unionstore', 'onprem-oss', 'highperf']
   .forEach(id => $(id).addEventListener('input', compute));
 
 applyLang();

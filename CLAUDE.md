@@ -23,7 +23,7 @@ Zero-build vanilla JS (ES modules):
   `nodeUsableTB(nominal, mirrored)` = nominal × 0.9 × 0.8 ÷ (copies + 1/3). Four paths:
   `calcPhysical`, `calcVM`, `calcCloud` (nodes = max(storage, compute), evenUp only when
   mirrored; `mirrorless` opt-in for VM + managed-disk cloud schemes), `calcEnterprise`
-  (1TB/segment, cache = 50% × factor; UnionStore opt-in; also returns `servers[]` — pods
+  (1TB/segment, cache = 50% × factor (100% with `highPerf`, +8G Plasma); UnionStore opt-in; also returns `servers[]` — pods
   bin-packed into compute/platform/OSS physical pools per `CLOUD_PHYSICAL`). All return the same `Result` shape (`roles[]` with
   optional `bom[]`, `binding`, `capacityTB`); `summarize(roles)` totals resources.
 - `js/i18n.js` — zh/en flat string table, `t(key, lang)`.

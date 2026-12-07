@@ -224,6 +224,30 @@ test('enterprise physical servers scale with data, concurrency, UnionStore; OSS 
   assert.equal(server(calcEnterprise({ dataTB: 100, onPremOSS: false }), 'ossnode'), undefined);
 });
 
+test('enterprise: Gopher cache share = 30% of local disk (vendor gopher_local_capacity_mb guidance)', () => {
+  const seg = role(calcEnterprise({ dataTB: 100 }), 'segment');
+  assert.ok(seg.bom.some(b => b.labelKey === 'bom.gopher' && b.value === '≈ 154G'));
+});
+
+test('enterprise high-performance: 1T NVMe per TB, +8G Plasma L1, bigger compute nodes, 100GbE', () => {
+  const r = calcEnterprise({ dataTB: 100, highPerf: true });
+  const seg = role(r, 'segment');
+  assert.equal(seg.storageTB, 1);
+  assert.equal(seg.memGB, 40);
+  assert.equal(seg.cpu, 8);
+  assert.ok(seg.bom.some(b => b.labelKey === 'bom.plasma' && b.value === '8G'));
+  const c = server(r, 'k8scompute');
+  assert.equal(c.memGB, 768);
+  assert.equal(c.storageTB, 15.36);
+  assert.equal(c.count, 8);                          // still 14 segs/node (CPU-bound)
+  assert.ok(c.bom.some(b => b.labelKey === 'bom.nic' && b.value === '2 × 100GbE'));
+  assert.ok(server(r, 'ossnode').bom.some(b => b.labelKey === 'bom.nic' && b.value === '2 × 100GbE'));
+  const hi = calcEnterprise({ dataTB: 100, highPerf: true, concurrencyFactor: 1.5 });
+  assert.equal(role(hi, 'segment').storageTB, 1.5);
+  assert.equal(role(hi, 'segment').memGB, 56);
+  assert.equal(server(hi, 'k8scompute').count, 12);  // 9 segs/node
+});
+
 // --- Shared ---
 
 test('summarize totals count*spec and skips nulls', () => {
