@@ -174,7 +174,10 @@ test('enterprise: 1TB per segment, 8c/32G at standard concurrency', () => {
   assert.equal(seg.count, 1000);
   assert.equal(seg.cpu, 8);
   assert.equal(seg.memGB, 32);
-  assert.equal(role(r, 'entcoord').count, 2);
+  // Cloud hardware spec (2026-12) Specification-4, <=80 concurrent: 4 x 16 vCPU / 64G coordinators
+  assert.equal(role(r, 'entcoord').count, 4);
+  assert.equal(role(r, 'entcoord').cpu, 16);
+  assert.equal(role(r, 'entcoord').memGB, 64);
 });
 
 test('enterprise concurrency factor scales segment spec, cache, coordinator instances', () => {
@@ -184,8 +187,8 @@ test('enterprise concurrency factor scales segment spec, cache, coordinator inst
   assert.equal(seg.cpu, 16);
   assert.equal(seg.memGB, 64);
   assert.equal(seg.storageTB, 1);    // cache 0.5 x factor 2
-  assert.equal(role(r, 'entcoord').count, 4);
-  assert.equal(role(calcEnterprise({ dataTB: 100, concurrencyFactor: 1.5 }), 'entcoord').count, 3);
+  assert.equal(role(r, 'entcoord').count, 8);
+  assert.equal(role(calcEnterprise({ dataTB: 100, concurrencyFactor: 1.5 }), 'entcoord').count, 6);
 });
 
 test('enterprise: 500G cache at standard, OSS capacity shown', () => {
@@ -204,7 +207,7 @@ test('enterprise floors at 2 segments and carries fixed platform roles', () => {
   assert.equal(role(r, 'fdbstateless').count, 9);
   assert.equal(role(r, 'catalog').count, 2);
   assert.equal(role(r, 'catalog').memGB, 32);
-  assert.equal(role(r, 'entcoord').count, 2);
+  assert.equal(role(r, 'entcoord').count, 4);
   assert.equal(role(r, 'lbhttps').count, 1);
   assert.equal(role(r, 'lbsql').count, 1);
   assert.equal(role(r, 'regiondb').count, 1);
@@ -234,6 +237,16 @@ test('enterprise physical servers scale with data, concurrency, UnionStore; OSS 
   assert.equal(server(calcEnterprise({ dataTB: 100, concurrencyFactor: 1.5 }), 'k8scompute').count, 12); // 9 segs/node
   assert.equal(server(calcEnterprise({ dataTB: 100, unionStore: true }), 'k8splatform').count, 3);
   assert.equal(server(calcEnterprise({ dataTB: 100, onPremOSS: false }), 'ossnode'), undefined);
+});
+
+test('enterprise physical: compute and platform share one 2x32C/512G build with >=10TB RAID10 LocalPV', () => {
+  const r = calcEnterprise({ dataTB: 100 });
+  const c = server(r, 'k8scompute'), p = server(r, 'k8splatform');
+  assert.equal(c.storageTB, 11.52);   // 6 x 3.84T NVMe RAID10
+  assert.equal(p.cpu, 128);
+  assert.equal(p.memGB, 512);
+  assert.equal(p.storageTB, 11.52);
+  assert.ok(c.bom.some(b => b.labelKey === 'bom.sysdisk' && b.value.startsWith('2 × 1.92TB')));
 });
 
 test('enterprise: Gopher cache share = 30% of local disk (vendor gopher_local_capacity_mb guidance)', () => {

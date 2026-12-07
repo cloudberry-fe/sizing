@@ -136,7 +136,10 @@ export const ENTERPRISE_SEGMENT = { vcpuPerTB: 8, memGBPerTB: 32, tbPerSegment: 
 // doubled to 1T per TB managed (hot-set coverage), plus an 8G Plasma L1
 // Gopher read cache per segment (gopher_plasma_size_mb, lives in /dev/shm).
 export const ENTERPRISE_HIGHPERF = { cacheRatio: 1, plasmaGB: 8 };
-export const ENTERPRISE_COORD = { vcpu: 8, memGB: 32, storageTB: 0.5, baseCount: 2, maxCount: 10 };
+// Coordinators per the Cloud hardware spec (2026-12) Warehouse sizing table,
+// Specification-4 (<=80 concurrent SQL = the tool's standard tier): 4 x 16 vCPU
+// / 64G, multi-master active/active behind the LB; ceil(4 x factor) above that.
+export const ENTERPRISE_COORD = { vcpu: 16, memGB: 64, storageTB: 0.5, baseCount: 4, maxCount: 10 };
 
 // Fixed components per HashData Enterprise v4.8 / SynxDB Cloud v0.9 spec §2.6
 // (production minimum) plus the external dependencies from the Cloud docs
@@ -167,20 +170,25 @@ export const ENTERPRISE_FIXED = [
 // workers), so pods are bin-packed into three pools. Tool assumptions:
 // - allocatable = 90% of each K8s worker (kubelet/system + node-exporter);
 // - compute pool: segment pods, local NVMe backs the cache PVCs;
-// - platform pool: every other pod, SSD backs their PVCs; >=3 nodes so FDB
+// - platform pool: every other pod, NVMe backs their PVCs; >=3 nodes so FDB
 //   triple replication spans 3 fault domains;
+// - compute and platform share one mainstream 2x32C/512G build (one SKU);
+//   bare-metal LocalPV per the Cloud hardware spec (2026-12): >=10TB per node,
+//   RAID10, XFS; containerd/kubelet on a dedicated >=1TB partition (system RAID1);
 // - OSS pool (on-prem Ceph/MinIO): EC 4+2, 75% fill, >=6 nodes for EC 4+2.
 export const CLOUD_PHYSICAL = {
   allocatable: 0.9,
-  compute: { cores: 128, memGB: 512, localTB: 2 * 3.84, minNodes: 2,
-    bom: { cpu: '2 × 32C x86 (HT, 128 threads)', mem: '512 GB', sysDisk: '2 × 960GB SSD, RAID1',
-           dataDisk: '2 × 3.84TB NVMe (LocalPV)', nic: '2 × 25GbE' } },
-  platform: { cores: 96, memGB: 512, localTB: 4 * 1.92, minNodes: 3,
-    bom: { cpu: '2 × 24C x86 (HT, 96 threads)', mem: '512 GB', sysDisk: '2 × 960GB SSD, RAID1',
-           dataDisk: '4 × 1.92TB NVMe (LocalPV)', nic: '2 × 25GbE' } },
+  compute: { cores: 128, memGB: 512, localTB: 6 * 3.84 / 2, minNodes: 2,
+    bom: { cpu: '2 × 32C x86 (HT, 128 threads)', mem: '512 GB',
+           sysDisk: '2 × 1.92TB SSD, RAID1 (OS + containerd/kubelet)',
+           dataDisk: '6 × 3.84TB NVMe, RAID10 (LocalPV, XFS)', nic: '2 × 25GbE' } },
+  platform: { cores: 128, memGB: 512, localTB: 6 * 3.84 / 2, minNodes: 3,
+    bom: { cpu: '2 × 32C x86 (HT, 128 threads)', mem: '512 GB',
+           sysDisk: '2 × 1.92TB SSD, RAID1 (OS + containerd/kubelet)',
+           dataDisk: '6 × 3.84TB NVMe, RAID10 (LocalPV, XFS)', nic: '2 × 25GbE' } },
   // High-performance option swaps in these compute-node fields; OSS gets 100GbE.
-  computeHighPerf: { memGB: 768, localTB: 2 * 7.68,
-    bom: { mem: '768 GB', dataDisk: '2 × 7.68TB NVMe (LocalPV)', nic: '2 × 100GbE' } },
+  computeHighPerf: { memGB: 768, localTB: 4 * 7.68 / 2,
+    bom: { mem: '768 GB', dataDisk: '4 × 7.68TB NVMe, RAID10 (LocalPV, XFS)', nic: '2 × 100GbE' } },
   highPerfNic: '2 × 100GbE',
   oss: { disks: 12, diskTB: 20, ecData: 4, ecParity: 2, fill: 0.75, minNodes: 6, cores: 64, memGB: 256,
     bom: { cpu: '2 × 16C x86 (HT, 64 threads)', mem: '256 GB', sysDisk: '2 × 960GB SSD, RAID1',

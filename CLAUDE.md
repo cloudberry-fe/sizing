@@ -32,7 +32,8 @@ Zero-build vanilla JS (ES modules):
 - Formula provenance: internal design docs in `/home/ryan/docs/sizing/design-docs/`
   (legacy sizing tool v2.1, HashData Deployment Spec 2025, fin-industry customer deck 2023,
   MPP 7.7 Cloud Technical Recommendations, HashData Enterprise v4.8 / SynxDB Cloud v0.9 spec §2.6 +
-  Cloud docs "System Deployment Architecture" for compute-storage separation — FDB metadata).
+  Cloud docs "System Deployment Architecture" + Cloud "Hardware and Software Configuration" (2026-12,
+  Feishu export at /home/ryan/docs/sizing/) for compute-storage separation — FDB metadata).
 
 Tests regression-pin known values from the source documents (sas_std 160TB → 8 nodes after the SATA SSD refresh,
 Azure 50TB → 88 nodes, etc.) — keep them passing when touching formulas.
