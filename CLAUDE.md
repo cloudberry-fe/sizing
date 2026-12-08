@@ -24,7 +24,7 @@ Zero-build vanilla JS (ES modules):
   `calcPhysical`, `calcVM`, `calcCloud` (nodes = max(storage, compute), evenUp only when
   mirrored; `mirrorless` opt-in for VM + managed-disk cloud schemes), `calcEnterprise`
   (1TB/segment, cache = 50% × factor (100% with `highPerf`, +8G Plasma); UnionStore opt-in; also returns `servers[]` — pods
-  bin-packed into compute/platform/OSS physical pools per `CLOUD_PHYSICAL`). All return the same `Result` shape (`roles[]` with
+  bin-packed into compute/platform/OSS physical pools plus 3 fixed control-plane nodes per `CLOUD_PHYSICAL`). All return the same `Result` shape (`roles[]` with
   optional `bom[]`, `binding`, `capacityTB`); `summarize(roles)` totals resources.
 - `js/i18n.js` — zh/en flat string table, `t(key, lang)`.
 - `js/app.js` — DOM wiring only; no sizing math. Selection state lives in the `state`

@@ -201,7 +201,7 @@ localCache  = 1TB × 50% × f          # std 500G / high 750G / very high 1T</pr
 <pre class="zh">K8s 节点 2×32C HT(128 线程) / 512G / 系统盘 2×1.92T SSD RAID1 / 6×3.84T NVMe RAID10（11.52T）/ 2×25GbE
 控制面   3 台，1×16C HT(32 线程) / 64G / 2×960G SSD RAID1 / 1×960G NVMe（etcd）
 计算池   每台 segment 数 = min(⌊128×0.9 ÷ segCPU⌋, ⌊512×0.9 ÷ segMem⌋, ⌊11.52T×0.9 ÷ 缓存⌋)
-         台数 = max(2, ⌈segments ÷ 每台 segment 数⌉)                        # 满配，不含故障余量
+         台数 = max(2, ⌈segments ÷ 每台 segment 数⌉)   # 满配；节点故障时 Warehouse 自动缩容继续运行
 平台池   同一机型
          台数 = max(4, ⌈ΣCPU ÷ 115.2⌉, ⌈Σ内存 ÷ 460.8G⌉, ⌈ΣPVC ÷ 10.37T⌉)   # 4 = FDB 三副本容忍坏 1 台
 OSS 池   2×16C / 256G / 12×20T HDD / 2×25GbE（私有化时，可关闭）
@@ -210,7 +210,7 @@ OSS 池   2×16C / 256G / 12×20T HDD / 2×25GbE（私有化时，可关闭）
 <pre class="en">K8s node  2×32C HT (128 threads) / 512G / boot 2×1.92T SSD RAID1 / 6×3.84T NVMe RAID10 (11.52T) / 2×25GbE
 control   3 nodes, 1×16C HT (32 threads) / 64G / 2×960G SSD RAID1 / 1×960G NVMe (etcd)
 compute   segsPerNode = min(⌊128×0.9 ÷ segCPU⌋, ⌊512×0.9 ÷ segMem⌋, ⌊11.52T×0.9 ÷ cache⌋)
-          nodes = max(2, ⌈segments ÷ segsPerNode⌉)                           # fully packed, no failure headroom
+          nodes = max(2, ⌈segments ÷ segsPerNode⌉)   # fully packed; a warehouse shrinks and keeps running on node loss
 platform  same build
           nodes = max(4, ⌈ΣCPU ÷ 115.2⌉, ⌈ΣMem ÷ 460.8G⌉, ⌈ΣPVC ÷ 10.37T⌉)   # 4 = FDB triple survives one node loss
 OSS       2×16C / 256G / 12×20T HDD / 2×25GbE (on-prem only, can be switched off)

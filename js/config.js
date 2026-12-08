@@ -170,8 +170,9 @@ export const ENTERPRISE_FIXED = [
 //   (kubelet/system + node-exporter; filesystem overhead and TB-vs-TiB PVCs);
 // - control plane: 3 dedicated small nodes (API server / etcd), kept apart
 //   from workers per the Cloud hardware spec (2026-12);
-// - compute pool: segment pods, local NVMe backs the cache PVCs; packed full,
-//   no spare node (LocalPV pins pods, so N+1 is a purchasing decision);
+// - compute pool: segment pods, local NVMe backs the cache PVCs; packed full
+//   with no spare node — a warehouse that loses segments shrinks and keeps
+//   running, so node loss costs capacity, not availability;
 // - platform pool: every other pod, NVMe backs their PVCs; >=4 nodes because
 //   FDB triple redundancy needs 3 live fault domains to make progress, i.e.
 //   4 to survive one node failure (FoundationDB configuration docs);
